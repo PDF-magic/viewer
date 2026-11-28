@@ -1,3 +1,4 @@
+import { repairCopiedRuns } from "./dehyphenate-copy.js";
 import { markdownTableFromRuns } from './markdown-table.js';
 
 // PDF.js intentionally uses different fonts for selectable text and canvas
@@ -118,9 +119,12 @@ export function markPdfTextStyles(page, textContent, textDivs) {
       previousText.transform[5] - item.transform[5] > typicalHeight * 0.8 &&
       previousText.transform[5] - item.transform[5] < typicalHeight * 3.5 &&
       item.transform[4] - previousText.transform[4] < typicalHeight * 6 &&
-      !span.dataset.markdownParagraphStart && !/[-\s]$/.test(previousText.str) &&
-      !/^\s/.test(item.str);
-    if (hasPdfWordGap(textItems[index - 1], item) || wrappedLine) {
+      !span.dataset.markdownParagraphStart;
+    if (wrappedLine && /[-\u00ad]\s*$/u.test(previousText.str) && item.str.trim()) {
+      span.dataset.markdownWrapBefore = 'true';
+    }
+    if (hasPdfWordGap(textItems[index - 1], item) || (wrappedLine &&
+        !/[-\s\u00ad]$/u.test(previousText.str) && !/^\s/.test(item.str))) {
       span.dataset.markdownSpaceBefore = 'true';
     }
     if (traits.bold) span.dataset.markdownBold = 'true';
@@ -236,7 +240,7 @@ export function markdownFromRuns(runs, { markdown = true, reflow = true } = {}) 
     parts.push(markdown ? formatRun(current) : current.text);
     current = null;
   };
-  for (const run of runs) {
+  for (const run of reflow ? repairCopiedRuns(runs).runs : runs) {
     if (!run.text) continue;
     if (markdown && run.footnoteReference) {
       if (current) current.text = current.text.replace(/\s+$/, '');
@@ -377,6 +381,7 @@ export function selectionToMarkdown(root, selection, doc = document,
       bold: span.dataset.markdownBold === 'true',
       italic: span.dataset.markdownItalic === 'true',
       spaceBefore: span.dataset.markdownSpaceBefore === 'true',
+      wrapBefore: span.dataset.markdownWrapBefore === 'true',
       page,
       pageNumber: Number(page.dataset?.page) || null,
       xRatio: Number(span.dataset.markdownXRatio),
@@ -446,9 +451,9 @@ export function selectionToMarkdown(root, selection, doc = document,
     previous = run;
     return result;
   });
-  // Without Markdown, only take over copy for semantic paragraphs. Otherwise
-  // preserve the browser's native plain-text behavior for untagged PDFs.
-  if (!markdown && !structuredParagraph) return null;
+  // Without Markdown, take over only for semantic paragraphs or an actual
+  // hyphenation repair. Otherwise preserve native plain-text copy.
+  if (!markdown && !structuredParagraph && !(reflow && repairCopiedRuns(runs).changed)) return null;
   if (!markdown || noteOnlySelection) return markdownFromRuns(runs, { markdown, reflow });
   // Use the already-recovered footnote index text. In older OCR PDFs the
   // printed numeric label may be read as punctuation or omitted altogether.
