@@ -1,3 +1,5 @@
+import { markdownTableFromRuns } from './markdown-table.js';
+
 // PDF.js intentionally uses different fonts for selectable text and canvas
 // rendering. Read the original font metadata, not text-layer computed styles.
 export function fontTraits(font, textStyle = {}) {
@@ -41,7 +43,19 @@ export function hasPdfWordGap(previous, current) {
 }
 
 export function markPdfTextStyles(page, textContent, textDivs) {
-  const textItems = textContent.items.filter(item => typeof item.str === 'string');
+  const textItems = [];
+  const artifacts = new Set();
+  const markedContent = [];
+  for (const item of textContent.items) {
+    if (typeof item.str === 'string') {
+      textItems.push(item);
+      if (markedContent.at(-1)) artifacts.add(item);
+    } else if (item.type === 'beginMarkedContent' || item.type === 'beginMarkedContentProps') {
+      markedContent.push(item.tag === 'Artifact' || markedContent.at(-1));
+    } else if (item.type === 'endMarkedContent') {
+      markedContent.pop();
+    }
+  }
   const viewport = page.getViewport?.({ scale: 1 });
   const heights = textItems.map(item => Math.abs(item.height || 0)).filter(height => height > 0)
     .sort((a, b) => a - b);
@@ -66,10 +80,14 @@ export function markPdfTextStyles(page, textContent, textDivs) {
       cache.set(item.fontName, traits);
     }
     span.dataset.markdownItem = 'true';
+    if (artifacts.has(item)) span.dataset.markdownArtifact = 'true';
     if (viewport && item.transform?.length >= 6) {
       const [x, y] = viewport.convertToViewportPoint(item.transform[4], item.transform[5]);
       span.dataset.markdownXRatio = String(x / viewport.width);
       span.dataset.markdownYRatio = String(y / viewport.height);
+      if (viewport.rotation % 180 === 0 && Math.abs(item.transform[1]) < Math.abs(item.transform[0]) * 0.1) {
+        span.dataset.markdownGeometry = [x, y, item.width, item.height].join(',');
+      }
       const previousBody = textItems.slice(0, index).reverse().find(candidate =>
         candidate.str.trim() && candidate.height >= typicalHeight * 0.85 &&
         candidate.transform?.length >= 6);
@@ -328,6 +346,7 @@ export function selectionToMarkdown(root, selection, doc = document,
   for (const span of root.querySelectorAll('.text-layer [data-markdown-item]')) {
     const page = span.closest('.page');
     if (!page) continue;
+    const [x, y, width, height] = span.dataset.markdownGeometry?.split(',').map(Number) ?? [];
     const run = {
       bold: span.dataset.markdownBold === 'true',
       italic: span.dataset.markdownItalic === 'true',
@@ -336,6 +355,8 @@ export function selectionToMarkdown(root, selection, doc = document,
       pageNumber: Number(page.dataset?.page) || null,
       xRatio: Number(span.dataset.markdownXRatio),
       yRatio: Number(span.dataset.markdownYRatio),
+      x, y, width, height,
+      artifact: span.dataset.markdownArtifact === 'true',
       superscript: span.dataset.markdownSuperscript === 'true',
       paragraphStart: span.dataset.markdownParagraphStart === 'true',
       eol: span.dataset.markdownEol === 'true',
@@ -405,8 +426,15 @@ export function selectionToMarkdown(root, selection, doc = document,
   // Use the already-recovered footnote index text. In older OCR PDFs the
   // printed numeric label may be read as punctuation or omitted altogether.
   const definition = note => '[' + note.number + ']: ' + footnoteMarkdown(note, noteRuns.get(note));
+  const table = markdownTableFromRuns(runs);
+  const formattedRuns = table ? [
+    ...runs.slice(0, table.first).filter(run => !run.artifact),
+    { table: table.text, newParagraph: true },
+    ...runs.slice(table.last + 1).filter(run => !run.artifact).map((run, index) =>
+      index === 0 ? { ...run, newParagraph: true } : run),
+  ] : runs;
   const paragraphs = [];
-  for (const run of runs) {
+  for (const run of formattedRuns) {
     const paragraph = paragraphs.at(-1);
     if (!paragraph || startsParagraph(run, paragraph.at(-1), reflow)) paragraphs.push([run]);
     else paragraph.push(run);
@@ -414,7 +442,7 @@ export function selectionToMarkdown(root, selection, doc = document,
   const emittedNotes = new Set();
   const output = [];
   for (const paragraph of paragraphs) {
-    output.push(markdownFromRuns(paragraph, { markdown, reflow }));
+    output.push(paragraph[0].table || markdownFromRuns(paragraph, { markdown, reflow }));
     for (const run of paragraph) {
       if (!run.footnote || emittedNotes.has(run.footnote)) continue;
       output.push(definition(run.footnote));
