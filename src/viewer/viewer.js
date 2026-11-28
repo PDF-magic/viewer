@@ -879,6 +879,7 @@ async function renderPageNow(pageNumber) {
 
   container.style.aspectRatio = `${viewport.width} / ${viewport.height}`;
   markPdfTextStyles(page, textContent, textLayerTask.textDivs);
+  markPdfTextStructure(textLayer, null, textContent);
   // Read semantic content order separately: PDF.js does not expose content-stream
   // /ActualText, but the structure tree identifies each tagged paragraph.
   void page.getStructTree().then((tree) => {

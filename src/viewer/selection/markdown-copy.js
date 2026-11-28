@@ -114,6 +114,8 @@ export function markPdfTextStyles(page, textContent, textDivs) {
 // PDF.js discards marked-content /ActualText from getTextContent(), but its
 // structure tree exposes paragraph roles and MCIDs. The enhancer emits one
 // marked-content group per logical paragraph, including the original line runs.
+const semanticBlockRole = /^(?:P|H[1-6]|L|LI|LBody|BlockQuote|Caption)$/;
+
 export function structureContentOrder(tree) {
   const ordered = new Map();
   let blockNumber = 0;
@@ -127,7 +129,7 @@ export function structureContentOrder(tree) {
       return;
     }
     // A new semantic block, not a typographical line, is a paragraph break.
-    const isBlock = /^(?:P|H[1-6]|L|LI|LBody|BlockQuote|Caption)$/.test(node.role || '');
+    const isBlock = semanticBlockRole.test(node.role || '');
     const nextBlock = isBlock ? { number: blockNumber++, role: node.role } : block;
     for (const child of node.children || []) walk(child, nextBlock);
   };
@@ -135,17 +137,26 @@ export function structureContentOrder(tree) {
   return ordered;
 }
 
-export function markPdfTextStructure(textLayer, tree) {
+export function markPdfTextStructure(textLayer, tree, textContent) {
   const order = structureContentOrder(tree);
-  // PDF.js text layers give marked spans the same p<page>_mc<index> ids
-  // present in getStructTree()'s content leaf nodes.
+  // A form XObject can expose marked-content IDs and roles in the text layer
+  // even when PDF.js omits its paragraphs from the page's structure tree.
+  const markedBlocks = new Map();
+  for (const item of textContent?.items || []) {
+    if (item.type === 'beginMarkedContentProps' && item.id && semanticBlockRole.test(item.tag || '')) {
+      markedBlocks.set(item.id, { block: `marked:${item.id}`, role: item.tag });
+    }
+  }
   for (const wrapper of textLayer.querySelectorAll('.markedContent[id]')) {
     const content = order.get(wrapper.id);
-    if (!content) continue;
+    const marked = content?.block != null ? content : markedBlocks.get(wrapper.id);
+    if (!content && !marked) continue;
     for (const span of wrapper.querySelectorAll('[data-markdown-item]')) {
-      span.dataset.copyOrder = String(content.order);
-      if (content.block !== null) span.dataset.copyBlock = String(content.block);
-      if (content.role) span.dataset.copyRole = content.role;
+      if (content) span.dataset.copyOrder = String(content.order);
+      if (marked) {
+        span.dataset.copyBlock = String(marked.block);
+        span.dataset.copyRole = marked.role;
+      }
     }
   }
   return order.size;

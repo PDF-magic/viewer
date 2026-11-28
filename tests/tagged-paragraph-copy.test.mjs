@@ -30,6 +30,33 @@ test('marks children of PDF.js markedContent without touching unrelated spans',(
  assert.deepEqual(c.dataset,{copyOrder:'2',copyBlock:'1',copyRole:'P'});
 });
 
+test('reflows Form XObject paragraphs when PDF.js returns an empty structure tree', () => {
+  const items = [
+    { type: 'beginMarkedContentProps', id: 'p46R_mc4', tag: 'P' },
+    { type: 'endMarkedContent' },
+    { type: 'beginMarkedContentProps', id: 'p46R_mc5', tag: 'P' },
+    { type: 'endMarkedContent' },
+  ];
+  const lines = [
+    { text: 'foreign tax', dataset: {} },
+    { text: 'authorities rather than pursuing reclaims themselves.', dataset: {} },
+    { text: 'The chapters that follow', dataset: {} },
+    { text: 'consider important aspects.', dataset: {} },
+  ];
+  const wrappers = [
+    { id: 'p46R_mc4', querySelectorAll: () => lines.slice(0, 2) },
+    { id: 'p46R_mc5', querySelectorAll: () => lines.slice(2) },
+  ];
+  markPdfTextStructure({ querySelectorAll: () => wrappers }, { role: 'Root', children: [] }, { items });
+  const runs = lines.map(({ text, dataset }, index) => ({
+    text, role: dataset.copyRole, block: dataset.copyBlock, newLine: index > 0,
+  }));
+  assert.equal(lines[0].dataset.copyOrder, undefined);
+  const expected = 'foreign tax authorities rather than pursuing reclaims themselves.\n\nThe chapters that follow consider important aspects.';
+  assert.equal(markdownFromRuns(runs), expected);
+  assert.equal(markdownFromRuns(runs, { markdown: false }), expected);
+});
+
 test('joins printed lines within tagged paragraphs but separates distinct paragraphs',()=>{
  const runs=[
   {text:'The opening',role:'P',block:'0'},
