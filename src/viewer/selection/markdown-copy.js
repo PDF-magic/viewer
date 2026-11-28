@@ -350,6 +350,16 @@ function footnoteMarkdown(note, runs = []) {
   return markdownFromRuns(styled);
 }
 
+function tableContext(runs) {
+  const visible = runs.filter(run => !run.artifact);
+  return visible.map((run, index) => {
+    const previous = visible[index - 1];
+    if (!previous || !(Math.abs(run.y - previous.y) <= Math.min(run.height, previous.height) * 0.35)) return run;
+    const gap = run.x - previous.x - previous.width;
+    return { ...run, newLine: false, spaceBefore: run.spaceBefore || gap > Math.max(0.7, run.height * 0.12) };
+  });
+}
+
 export function selectionToMarkdown(root, selection, doc = document,
     { markdown = true, reflow = true, footnotes = [] } = {}) {
   if (!selection || selection.isCollapsed || selection.rangeCount === 0 ||
@@ -445,9 +455,9 @@ export function selectionToMarkdown(root, selection, doc = document,
   const definition = note => '[' + note.number + ']: ' + footnoteMarkdown(note, noteRuns.get(note));
   const table = markdownTableFromRuns(runs);
   const formattedRuns = table ? [
-    ...runs.slice(0, table.first).filter(run => !run.artifact),
+    ...tableContext(runs.slice(0, table.first)),
     { table: table.text, newParagraph: true },
-    ...runs.slice(table.last + 1).filter(run => !run.artifact).map((run, index) =>
+    ...tableContext(runs.slice(table.last + 1)).map((run, index) =>
       index === 0 ? { ...run, newParagraph: true } : run),
   ] : runs;
   const paragraphs = [];
