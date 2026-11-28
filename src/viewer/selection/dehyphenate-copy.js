@@ -1,4 +1,4 @@
-import englishWords from "an-array-of-english-words" with { type: "json" };
+import englishWords from "../../../node_modules/an-array-of-english-words/index.json" with { type: "json" };
 
 let dictionary;
 // A real compound can also have a closed spelling. Preserve established
