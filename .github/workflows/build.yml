@@ -1,4 +1,4 @@
-name: PDF Viewer CI
+name: 📚
 
 on:
   pull_request:
