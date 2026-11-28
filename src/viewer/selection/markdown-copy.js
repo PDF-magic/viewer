@@ -138,18 +138,30 @@ export function structureContentOrder(tree) {
   const ordered = new Map();
   let blockNumber = 0;
   let leafNumber = 0;
-  const walk = (node, block = null) => {
+  let tableNumber = 0;
+  let rowNumber = 0;
+  let cellNumber = 0;
+  const walk = (node, block = null, table = null) => {
     if (!node) return;
     if (node.type === 'content') {
       if (typeof node.id === 'string' && !ordered.has(node.id)) {
-        ordered.set(node.id, { order: leafNumber++, block: block?.number ?? null, role: block?.role ?? null });
+        ordered.set(node.id, {
+          order: leafNumber++, block: block?.number ?? null, role: block?.role ?? null,
+          tableCell: table?.cell == null ? null : table,
+        });
       }
       return;
     }
     // A new semantic block, not a typographical line, is a paragraph break.
     const isBlock = semanticBlockRole.test(node.role || '');
     const nextBlock = isBlock ? { number: blockNumber++, role: node.role } : block;
-    for (const child of node.children || []) walk(child, nextBlock);
+    let nextTable = table;
+    if (node.role === 'Table') nextTable = { table: tableNumber++ };
+    if (table && node.role === 'TR') nextTable = { table: table.table, row: rowNumber++ };
+    if (table?.row != null && (node.role === 'TD' || node.role === 'TH')) {
+      nextTable = { ...table, cell: cellNumber++, header: Number(node.role === 'TH') };
+    }
+    for (const child of node.children || []) walk(child, nextBlock, nextTable);
   };
   walk(tree);
   return ordered;
@@ -171,6 +183,10 @@ export function markPdfTextStructure(textLayer, tree, textContent) {
     if (!content && !marked) continue;
     for (const span of wrapper.querySelectorAll('[data-markdown-item]')) {
       if (content) span.dataset.copyOrder = String(content.order);
+      if (content?.tableCell) {
+        const { table, row, cell, header } = content.tableCell;
+        span.dataset.markdownTableCell = [table, row, cell, header].join(',');
+      }
       if (marked) {
         span.dataset.copyBlock = String(marked.block);
         span.dataset.copyRole = marked.role;
@@ -356,6 +372,7 @@ export function selectionToMarkdown(root, selection, doc = document,
       xRatio: Number(span.dataset.markdownXRatio),
       yRatio: Number(span.dataset.markdownYRatio),
       x, y, width, height,
+      tableCell: span.dataset.markdownTableCell?.split(',').map(Number),
       artifact: span.dataset.markdownArtifact === 'true',
       superscript: span.dataset.markdownSuperscript === 'true',
       paragraphStart: span.dataset.markdownParagraphStart === 'true',

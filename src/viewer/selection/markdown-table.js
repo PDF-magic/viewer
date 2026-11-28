@@ -66,9 +66,37 @@ function matchingRows(rows, headerIndex, hasLabelHeader, height) {
   return matches;
 }
 
+function pipeTable(header, rows) {
+  const table = [header, header.map(() => '---'), ...rows];
+  return table.map(cells => `| ${cells.map(cell => cell.replace(/([\\|])/g, '\\$1')).join(' | ')} |`).join('\n');
+}
+
+function taggedTable(runs) {
+  const first = runs.findIndex(run => run.tableCell);
+  if (first < 0) return null;
+  const table = runs[first].tableCell[0];
+  const rows = new Map();
+  let last = first;
+  for (; runs[last]?.tableCell?.[0] === table; last += 1) {
+    const run = runs[last];
+    const [, row, cell, header] = run.tableCell;
+    if (!rows.has(row)) rows.set(row, new Map());
+    const cells = rows.get(row);
+    if (!cells.has(cell)) cells.set(cell, { header, runs: [] });
+    cells.get(cell).runs.push(run);
+  }
+  const grid = [...rows.values()].map(cells => [...cells.values()]);
+  const columns = grid[0].length;
+  if (grid.length < 2 || columns < 2 || grid.some(row => row.length !== columns)) return null;
+  const header = grid[0].some(cell => cell.header) ? grid.shift().map(cell => cellText(cell.runs)) : Array(columns).fill('');
+  return { first, last: last - 1, text: pipeTable(header, grid.map(row => row.map(cell => cellText(cell.runs)))) };
+}
+
 // Scans often tag an entire table as one Div. Use the printed baselines and
 // repeated numeric column alignment to recover cells from the selected text.
 export function markdownTableFromRuns(runs) {
+  const tagged = taggedTable(runs);
+  if (tagged) return tagged;
   if (!runs.length || runs.some(run => run.page !== runs[0].page)) return null;
   const { rows, height } = visualRows(runs);
   const indices = new Map(runs.map((run, index) => [run, index]));
@@ -79,14 +107,14 @@ export function markdownTableFromRuns(runs) {
       if (body.length < 2) continue;
       const header = row.cells.map(cell => cell.text);
       if (!hasLabelHeader) header.unshift('');
-      const tableRows = [header, header.map(() => '---'), ...body.map(entry => entry.cells)];
       const sourceRows = [row, ...body.flatMap(entry => entry.before ? [entry.before, entry.row] : [entry.row])];
       const sourceIndices = sourceRows.flatMap(entry => entry.runs.map(run => indices.get(run)));
-      return {
-        first: Math.min(...sourceIndices),
-        last: Math.max(...sourceIndices),
-        text: tableRows.map(cells => `| ${cells.map(cell => cell.replace(/([\\|])/g, '\\$1')).join(' | ')} |`).join('\n'),
-      };
+      const first = Math.min(...sourceIndices);
+      const last = Math.max(...sourceIndices);
+      const included = new Set(sourceIndices);
+      if (runs.slice(first, last + 1).some((run, offset) =>
+        !run.artifact && run.text.trim() && !included.has(first + offset))) continue;
+      return { first, last, text: pipeTable(header, body.map(entry => entry.cells)) };
     }
   }
   return null;
