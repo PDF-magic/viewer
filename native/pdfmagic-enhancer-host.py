@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import base64
 from collections import deque
+from contextlib import closing
 import fcntl
 import hashlib
+from http.client import HTTPConnection, HTTPException
 import json
 import os
 from pathlib import Path
@@ -27,6 +29,63 @@ DEFAULT_EXTRACT_MODEL = "deepseek-ocr:latest"
 DEFAULT_REVIEW_MODEL = "sec-ocr-review:latest"
 
 HOST_CONFIG = Path.home() / ".config" / "pdf-magic" / "enhancer-host.json"
+OLLAMA_HOST = "127.0.0.1:11434"
+OLLAMA_STARTUP_TIMEOUT = 20
+
+
+def ollama_ready() -> bool:
+    try:
+        with closing(HTTPConnection(OLLAMA_HOST, timeout=1)) as connection:
+            connection.request("GET", "/api/version")
+            response = connection.getresponse()
+            if response.status == 200:
+                version = json.loads(response.read(4096))
+                if isinstance(version, dict) and version.get("version"):
+                    return True
+    except ConnectionRefusedError:
+        return False
+    except (OSError, HTTPException, ValueError):
+        pass
+    raise RuntimeError(f"Ollama did not respond at {OLLAMA_HOST}. Check that the local Ollama service is running, then retry Enhance PDF.")
+
+
+def start_ollama() -> bool:
+    if sys.platform == "darwin":
+        result = subprocess.run(
+            ["/usr/bin/open", "-g", "-a", "Ollama"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5,
+        )
+        if result.returncode == 0:
+            return True
+
+    executable = shutil.which("ollama")
+    if executable is None:
+        return False
+    subprocess.Popen(
+        [executable, "serve"], env={**os.environ, "OLLAMA_HOST": OLLAMA_HOST},
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    return True
+
+
+def ensure_ollama(report) -> None:
+    if ollama_ready():
+        return
+    report({"type": "progress", "stage": "ollama"})
+    try:
+        started = start_ollama()
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise RuntimeError("Could not start Ollama. Open Ollama or run `ollama serve`, then retry Enhance PDF.") from error
+    if not started:
+        raise RuntimeError("Install Ollama from https://ollama.com/download, start it, then retry Enhance PDF.")
+
+    deadline = time.monotonic() + OLLAMA_STARTUP_TIMEOUT
+    while time.monotonic() < deadline:
+        if ollama_ready():
+            return
+        time.sleep(0.25)
+    raise RuntimeError(f"Ollama did not become ready at {OLLAMA_HOST}. Open Ollama or run `ollama serve`, then retry Enhance PDF.")
 
 
 def document_hash(path: Path) -> str:
@@ -86,13 +145,15 @@ def serialized_enhancement(create, report, directory: Path) -> Path:
             fcntl.flock(slot, fcntl.LOCK_UN)
 
 
-def shared_enhancement(input_path: Path, create, progress: bool, directory: Path, cache_key: str = "") -> Path:
+def shared_enhancement(
+    input_path: Path, create, progress: bool, directory: Path, cache_key: str = "", *, input_hash: str | None = None, after_save=None,
+) -> Path:
     """Serialize owners by input bytes and let duplicate hosts follow their job."""
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     def identity_for(digest: str) -> str:
         return hashlib.sha256(f"{digest}:{cache_key}".encode()).hexdigest() if cache_key else digest
 
-    input_hash = document_hash(input_path)
+    input_hash = input_hash or document_hash(input_path)
     identity = identity_for(input_hash)
     state_path = directory / f"{identity}.json"
     waited = False
@@ -122,6 +183,8 @@ def shared_enhancement(input_path: Path, create, progress: bool, directory: Path
             state = read_job(state_path)
             cached = completed_output(state)
             if cached is not None:
+                if after_save is not None:
+                    after_save()
                 return cached
             if waited and state.get("status") == "failed":
                 raise RuntimeError(str(state.get("error") or "Shared PDF enhancement failed"))
@@ -138,6 +201,8 @@ def shared_enhancement(input_path: Path, create, progress: bool, directory: Path
                 output_hash = document_hash(output)
                 state = {"status": "complete", "pipelineVersion": PIPELINE_VERSION, "output": str(output), "outputHash": output_hash}
                 write_job(state_path, state)
+                if after_save is not None:
+                    after_save()
                 # An enhanced PDF is also an alias for the completed result.
                 # Never overwrite another job that is already running for it.
                 if output_hash != input_hash:
@@ -441,7 +506,7 @@ def progress_from_log(line: str) -> dict[str, object] | None:
     return None
 
 
-def run_enhancer(command: list[str], progress: bool, report_progress=None) -> None:
+def run_enhancer(command: list[str], progress: bool, report_progress=None, *, checkpoint: Path | None = None) -> None:
     if not progress and report_progress is None:
         result = subprocess.run(command, stdout=sys.stderr, stderr=subprocess.PIPE, text=True)
         if result.returncode:
@@ -449,11 +514,18 @@ def run_enhancer(command: list[str], progress: bool, report_progress=None) -> No
         return
     logs = deque(maxlen=80)
     environment = {**os.environ, "PYTHONUNBUFFERED": "1"}
+    if checkpoint is not None:
+        environment["PDF_MAGIC_REVIEW_CHECKPOINT"] = str(checkpoint)
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           text=True, bufsize=1, env=environment) as process:
         for line in process.stdout:
             logs.append(line)
             print(line, file=sys.stderr, end="")
+            if line.startswith("PDF_MAGIC_OLLAMA_RETRY "):
+                try:
+                    ensure_ollama(lambda _: None)
+                except RuntimeError as error:
+                    print(error, file=sys.stderr)
             event = progress_from_log(line)
             if event:
                 if report_progress is not None:
@@ -462,7 +534,10 @@ def run_enhancer(command: list[str], progress: bool, report_progress=None) -> No
                     send_message(event)
         code = process.wait()
     if code:
-        raise RuntimeError("".join(logs).strip()[-2000:] or f"PDF enhancement failed (exit {code})")
+        details = "".join(logs).strip()
+        if re.search(r"^RuntimeError: Ollama request failed .*Connection refused", details, re.MULTILINE):
+            raise RuntimeError("Ollama stopped responding during text review. Retry Enhance PDF to start it again.")
+        raise RuntimeError(details[-2000:] or f"PDF enhancement failed (exit {code})")
 
 
 def model_name(value: object) -> str:
@@ -557,19 +632,28 @@ def enhance_pdf(
             else:
                 output_directory = source_directory
         options = enhancement_options(enhancement_mode, extract_model, review_model)
+        jobs = web_output_directory / ".jobs"
+        input_hash = document_hash(input_path)
+        cache_key = json.dumps(options[2:]) if len(options) > 2 else ""
+        checkpoint_hash = hashlib.sha256(f"{input_hash}:{cache_key}".encode()).hexdigest() if cache_key else input_hash
+        checkpoint = jobs / f"{checkpoint_hash}.review-v{PIPELINE_VERSION}"
+
         def create(report):
+            ensure_ollama(report)
             output_path = unique_output(output_directory, safe_stem(source_url))
             run_enhancer(
                 ["/bin/bash", str(enhancer), str(input_path), str(output_path), *options],
-                progress, report_progress=report,
+                progress, report_progress=report, checkpoint=checkpoint,
             )
             report({"type": "progress", "stage": "finalizing"})
             output_path = rename_for_ocr_title(output_path)
             stamp_source_url(output_path, reference_url)
             return output_path
 
-        cache_key = json.dumps(options[2:]) if len(options) > 2 else ""
-        return shared_enhancement(input_path, create, progress, web_output_directory / ".jobs", cache_key)
+        return shared_enhancement(
+            input_path, create, progress, jobs, cache_key=cache_key, input_hash=input_hash,
+            after_save=lambda: shutil.rmtree(checkpoint, ignore_errors=True),
+        )
 
 
 def enhance_uploaded_pdf(message: dict[str, object]) -> Path:
@@ -662,10 +746,12 @@ def main() -> int:
         message = read_message()
         if message.get("action") == "list-ollama-models":
             load_config()
+            ensure_ollama(lambda _: None)
             send_message(ollama_models())
             return 0
         if message.get("action") == "pull-ollama-model":
             load_config()
+            ensure_ollama(lambda _: None)
             pull_ollama_model(message.get("model"))
             send_message({"ok": True})
             return 0

@@ -39,6 +39,7 @@ const progressLabel = document.querySelector("#enhance-progress-label");
 const progressPercentage = document.querySelector("#enhance-progress-percentage");
 const errorNotice = document.querySelector("#enhance-error-notice");
 const errorMessage = document.querySelector("#enhance-error-message");
+const installOllamaLink = document.querySelector("#enhance-install-ollama");
 const copyErrorButton = document.querySelector("#enhance-copy-error");
 const dismissErrorButton = document.querySelector("#enhance-dismiss-error");
 const saveNotice = document.querySelector("#enhance-save-notice");
@@ -101,6 +102,7 @@ function updateEnhancementProgress(stage, completed, total) {
     preparing: "Preparing enhancement…",
     queued: "Waiting for another PDF enhancement…",
     upload: "Sending PDF for enhancement…",
+    ollama: "Starting Ollama for text review…",
     ocr: "Checking text and structure…",
     review: "Enhancing…",
     finalizing: "Building sections and saving PDF…",
@@ -219,12 +221,14 @@ function showEnhancementFailure(message) {
     preparing: "Preparing the document",
     queued: "Waiting for the enhancer",
     upload: "Sending PDF bytes",
+    ollama: "Starting Ollama",
     ocr: "Running OCR",
     review: "Reviewing text",
     finalizing: "Saving the enhanced PDF",
   };
   const stage = stageLabels[lastEnhancementStage] || "Enhancing PDF";
   errorMessage.textContent = `${stage}: ${message}`;
+  installOllamaLink.hidden = !message.startsWith("Install Ollama from ");
   errorNotice.hidden = false;
 }
 
@@ -453,7 +457,11 @@ async function refreshModels() {
     fillModelSelect(reviewModel, "");
     const message = error?.message || "Unable to detect Ollama models";
     modelStatus.textContent = `${message}. Make sure Ollama is running, then refresh.`;
-    if (isMissingNativeHost(message)) {
+    if (message.startsWith("Install Ollama from ")) {
+      modelPopover.hidePopover();
+      lastEnhancementStage = "ollama";
+      showEnhancementFailure(message);
+    } else if (isMissingNativeHost(message)) {
       modelPopover.hidePopover();
       await offerEnhancerSetup();
     }

@@ -1,4 +1,5 @@
 import { repairCopiedRuns } from "./dehyphenate-copy.js";
+import { markdownTableFromRuns } from './markdown-table.js';
 
 // PDF.js intentionally uses different fonts for selectable text and canvas
 // rendering. Read the original font metadata, not text-layer computed styles.
@@ -43,7 +44,19 @@ export function hasPdfWordGap(previous, current) {
 }
 
 export function markPdfTextStyles(page, textContent, textDivs) {
-  const textItems = textContent.items.filter(item => typeof item.str === 'string');
+  const textItems = [];
+  const artifacts = new Set();
+  const markedContent = [];
+  for (const item of textContent.items) {
+    if (typeof item.str === 'string') {
+      textItems.push(item);
+      if (markedContent.at(-1)) artifacts.add(item);
+    } else if (item.type === 'beginMarkedContent' || item.type === 'beginMarkedContentProps') {
+      markedContent.push(item.tag === 'Artifact' || markedContent.at(-1));
+    } else if (item.type === 'endMarkedContent') {
+      markedContent.pop();
+    }
+  }
   const viewport = page.getViewport?.({ scale: 1 });
   const heights = textItems.map(item => Math.abs(item.height || 0)).filter(height => height > 0)
     .sort((a, b) => a - b);
@@ -68,10 +81,14 @@ export function markPdfTextStyles(page, textContent, textDivs) {
       cache.set(item.fontName, traits);
     }
     span.dataset.markdownItem = 'true';
+    if (artifacts.has(item)) span.dataset.markdownArtifact = 'true';
     if (viewport && item.transform?.length >= 6) {
       const [x, y] = viewport.convertToViewportPoint(item.transform[4], item.transform[5]);
       span.dataset.markdownXRatio = String(x / viewport.width);
       span.dataset.markdownYRatio = String(y / viewport.height);
+      if (viewport.rotation % 180 === 0 && Math.abs(item.transform[1]) < Math.abs(item.transform[0]) * 0.1) {
+        span.dataset.markdownGeometry = [x, y, item.width, item.height].join(',');
+      }
       const previousBody = textItems.slice(0, index).reverse().find(candidate =>
         candidate.str.trim() && candidate.height >= typicalHeight * 0.85 &&
         candidate.transform?.length >= 6);
@@ -119,38 +136,65 @@ export function markPdfTextStyles(page, textContent, textDivs) {
 // PDF.js discards marked-content /ActualText from getTextContent(), but its
 // structure tree exposes paragraph roles and MCIDs. The enhancer emits one
 // marked-content group per logical paragraph, including the original line runs.
+const semanticBlockRole = /^(?:P|H[1-6]|L|LI|LBody|BlockQuote|Caption)$/;
+
 export function structureContentOrder(tree) {
   const ordered = new Map();
   let blockNumber = 0;
   let leafNumber = 0;
-  const walk = (node, block = null) => {
+  let tableNumber = 0;
+  let rowNumber = 0;
+  let cellNumber = 0;
+  const walk = (node, block = null, table = null) => {
     if (!node) return;
     if (node.type === 'content') {
       if (typeof node.id === 'string' && !ordered.has(node.id)) {
-        ordered.set(node.id, { order: leafNumber++, block: block?.number ?? null, role: block?.role ?? null });
+        ordered.set(node.id, {
+          order: leafNumber++, block: block?.number ?? null, role: block?.role ?? null,
+          tableCell: table?.cell == null ? null : table,
+        });
       }
       return;
     }
     // A new semantic block, not a typographical line, is a paragraph break.
-    const isBlock = /^(?:P|H[1-6]|L|LI|LBody|BlockQuote|Caption)$/.test(node.role || '');
+    const isBlock = semanticBlockRole.test(node.role || '');
     const nextBlock = isBlock ? { number: blockNumber++, role: node.role } : block;
-    for (const child of node.children || []) walk(child, nextBlock);
+    let nextTable = table;
+    if (node.role === 'Table') nextTable = { table: tableNumber++ };
+    if (table && node.role === 'TR') nextTable = { table: table.table, row: rowNumber++ };
+    if (table?.row != null && (node.role === 'TD' || node.role === 'TH')) {
+      nextTable = { ...table, cell: cellNumber++, header: Number(node.role === 'TH') };
+    }
+    for (const child of node.children || []) walk(child, nextBlock, nextTable);
   };
   walk(tree);
   return ordered;
 }
 
-export function markPdfTextStructure(textLayer, tree) {
+export function markPdfTextStructure(textLayer, tree, textContent) {
   const order = structureContentOrder(tree);
-  // PDF.js text layers give marked spans the same p<page>_mc<index> ids
-  // present in getStructTree()'s content leaf nodes.
+  // A form XObject can expose marked-content IDs and roles in the text layer
+  // even when PDF.js omits its paragraphs from the page's structure tree.
+  const markedBlocks = new Map();
+  for (const item of textContent?.items || []) {
+    if (item.type === 'beginMarkedContentProps' && item.id && semanticBlockRole.test(item.tag || '')) {
+      markedBlocks.set(item.id, { block: `marked:${item.id}`, role: item.tag });
+    }
+  }
   for (const wrapper of textLayer.querySelectorAll('.markedContent[id]')) {
     const content = order.get(wrapper.id);
-    if (!content) continue;
+    const marked = content?.block != null ? content : markedBlocks.get(wrapper.id);
+    if (!content && !marked) continue;
     for (const span of wrapper.querySelectorAll('[data-markdown-item]')) {
-      span.dataset.copyOrder = String(content.order);
-      if (content.block !== null) span.dataset.copyBlock = String(content.block);
-      if (content.role) span.dataset.copyRole = content.role;
+      if (content) span.dataset.copyOrder = String(content.order);
+      if (content?.tableCell) {
+        const { table, row, cell, header } = content.tableCell;
+        span.dataset.markdownTableCell = [table, row, cell, header].join(',');
+      }
+      if (marked) {
+        span.dataset.copyBlock = String(marked.block);
+        span.dataset.copyRole = marked.role;
+      }
     }
   }
   return order.size;
@@ -310,6 +354,16 @@ function footnoteMarkdown(note, runs = []) {
   return markdownFromRuns(styled);
 }
 
+function tableContext(runs) {
+  const visible = runs.filter(run => !run.artifact);
+  return visible.map((run, index) => {
+    const previous = visible[index - 1];
+    if (!previous || !(Math.abs(run.y - previous.y) <= Math.min(run.height, previous.height) * 0.35)) return run;
+    const gap = run.x - previous.x - previous.width;
+    return { ...run, newLine: false, spaceBefore: run.spaceBefore || gap > Math.max(0.7, run.height * 0.12) };
+  });
+}
+
 export function selectionToMarkdown(root, selection, doc = document,
     { markdown = true, reflow = true, footnotes = [] } = {}) {
   if (!selection || selection.isCollapsed || selection.rangeCount === 0 ||
@@ -322,6 +376,7 @@ export function selectionToMarkdown(root, selection, doc = document,
   for (const span of root.querySelectorAll('.text-layer [data-markdown-item]')) {
     const page = span.closest('.page');
     if (!page) continue;
+    const [x, y, width, height] = span.dataset.markdownGeometry?.split(',').map(Number) ?? [];
     const run = {
       bold: span.dataset.markdownBold === 'true',
       italic: span.dataset.markdownItalic === 'true',
@@ -331,6 +386,9 @@ export function selectionToMarkdown(root, selection, doc = document,
       pageNumber: Number(page.dataset?.page) || null,
       xRatio: Number(span.dataset.markdownXRatio),
       yRatio: Number(span.dataset.markdownYRatio),
+      x, y, width, height,
+      tableCell: span.dataset.markdownTableCell?.split(',').map(Number),
+      artifact: span.dataset.markdownArtifact === 'true',
       superscript: span.dataset.markdownSuperscript === 'true',
       paragraphStart: span.dataset.markdownParagraphStart === 'true',
       eol: span.dataset.markdownEol === 'true',
@@ -400,8 +458,15 @@ export function selectionToMarkdown(root, selection, doc = document,
   // Use the already-recovered footnote index text. In older OCR PDFs the
   // printed numeric label may be read as punctuation or omitted altogether.
   const definition = note => '[' + note.number + ']: ' + footnoteMarkdown(note, noteRuns.get(note));
+  const table = markdownTableFromRuns(runs);
+  const formattedRuns = table ? [
+    ...tableContext(runs.slice(0, table.first)),
+    { table: table.text, newParagraph: true },
+    ...tableContext(runs.slice(table.last + 1)).map((run, index) =>
+      index === 0 ? { ...run, newParagraph: true } : run),
+  ] : runs;
   const paragraphs = [];
-  for (const run of runs) {
+  for (const run of formattedRuns) {
     const paragraph = paragraphs.at(-1);
     if (!paragraph || startsParagraph(run, paragraph.at(-1), reflow)) paragraphs.push([run]);
     else paragraph.push(run);
@@ -409,7 +474,7 @@ export function selectionToMarkdown(root, selection, doc = document,
   const emittedNotes = new Set();
   const output = [];
   for (const paragraph of paragraphs) {
-    output.push(markdownFromRuns(paragraph, { markdown, reflow }));
+    output.push(paragraph[0].table || markdownFromRuns(paragraph, { markdown, reflow }));
     for (const run of paragraph) {
       if (!run.footnote || emittedNotes.has(run.footnote)) continue;
       output.push(definition(run.footnote));

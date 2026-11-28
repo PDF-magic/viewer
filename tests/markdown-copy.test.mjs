@@ -1,6 +1,31 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { fontTraits, hasPdfWordGap, markdownFromRuns, markPdfTextStyles, selectionToMarkdown, installMarkdownCopy } from "../src/viewer/selection/markdown-copy.js";
+import { markdownTableFromRuns } from "../src/viewer/selection/markdown-table.js";
+
+test("copies aligned scan data as a Markdown table and joins wrapped labels", () => {
+  const run = (text, x, y, width) => ({ text, x, y, width, height: 8 });
+  const runs = [
+    { ...run("19", 330, 0, 10), artifact: true },
+    run("Table 1", 20, 20, 32),
+    run("1973", 144, 40, 20), run("1983", 221, 40, 20), run("1993", 300, 41, 20),
+    run("Eligible Issues", 20, 56, 69), run("4,739", 140, 56, 28), run("70,397", 218, 56, 26), run("1,154,897", 291, 56, 38),
+    run("Book-entry deliveries", 20, 71, 96), run("ae", 309, 71, 7),
+    run("(market value)", 20, 79, 69), run("$176", 128, 79, 19), run("billion", 150, 79, 28),
+    run("$3.57 trillion", 208, 79, 48), run("$27.8 trillion", 285, 79, 50),
+    run("Source: Annual Reports", 250, 102, 100),
+  ];
+  assert.deepEqual(markdownTableFromRuns(runs), {
+    first: 2, last: 15,
+    text: [
+      "|  | 1973 | 1983 | 1993 |",
+      "| --- | --- | --- | --- |",
+      "| Eligible Issues | 4,739 | 70,397 | 1,154,897 |",
+      "| Book-entry deliveries (market value) | $176 billion | $3.57 trillion | $27.8 trillion |",
+    ].join("\n"),
+  });
+  assert.equal(markdownTableFromRuns(runs.slice(2, 9)), null);
+});
 
 test("identifies original PDF font styles rather than PDF.js aliases", () => {
   assert.deepEqual(fontTraits({ name: "ABCDEF+TimesNewRomanPS-BoldItalicMT" }), { bold: true, italic: true });

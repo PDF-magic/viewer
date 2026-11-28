@@ -24,6 +24,8 @@ test("sharp rendering uses fractional CSS widths and oversamples without fixed d
   let children;
   let renderedViewport;
   let renderedTransform;
+  const textContent = { items: [] };
+  const structureCalls = [];
   const container = {
     clientWidth: 160,
     getBoundingClientRect: () => ({ width: 160.5 }),
@@ -39,12 +41,14 @@ test("sharp rendering uses fractional CSS widths and oversamples without fixed d
     TextLayer: class { textDivs = []; async render() {} },
     pageIsInRenderWindow: () => true,
     findPrintedContentsEntries: () => [],
-    markPdfTextStyles() {}, clickableSectionTargets: async () => new Map(),
+    markPdfTextStyles() {},
+    markPdfTextStructure: (...args) => structureCalls.push(args),
+    clickableSectionTargets: async () => new Map(),
     registerSearchText() {}, highlightTextLayer() {}, renderFootnoteHighlight() {}, markDocumentReady() {},
     pagePreviews: { hide() {} },
     pdfDocument: { async getPage() { return {
       getViewport: ({ scale }) => ({ width: 600 * scale, height: 800 * scale, scale, clone() { return this; } }),
-      async getTextContent() { return { items: [] }; },
+      async getTextContent() { return textContent; },
       async getStructTree() { return null; },
       async getAnnotations() { return []; },
       render({ viewport, transform }) {
@@ -58,6 +62,10 @@ test("sharp rendering uses fractional CSS widths and oversamples without fixed d
   loadFunction("pageCanvasOutputScale", context);
   loadFunction("renderPageNow", context);
   await context.renderPageNow(1);
+  assert.equal(structureCalls.length, 1);
+  assert.equal(structureCalls[0][0], children[1]);
+  assert.equal(structureCalls[0][1], null);
+  assert.equal(structureCalls[0][2], textContent);
   assert.equal(renderedViewport.width, 160.5);
   assert.equal(children[0].width, 401, "Oversample the precise displayed width at device pixel ratio 2");
   assert.equal(children[0].height, 535);
