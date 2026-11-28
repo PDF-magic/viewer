@@ -20,6 +20,7 @@
     "test:recovery": "node --test tests/pdf-tab-recovery.test.mjs"
   },
   "dependencies": {
+    "an-array-of-english-words": "2.0.0",
     "pdfjs-dist": "6.3.289",
     "qr": "0.7.0"
   },

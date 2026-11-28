@@ -52,6 +52,7 @@ await Promise.all([
     sourcemap: false,
   }),
   writeFile(`${outdir}/manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`),
+  cp("node_modules/an-array-of-english-words/license", `${outdir}/english-word-list-license.txt`),
   cp("node_modules/pdfjs-dist/build/pdf.worker.min.mjs", `${outdir}/pdf.worker.min.mjs`),
   cp("node_modules/pdfjs-dist/cmaps", `${outdir}/cmaps`, { recursive: true }),
   cp("node_modules/pdfjs-dist/standard_fonts", `${outdir}/standard_fonts`, { recursive: true }),

@@ -347,3 +347,67 @@ test("includes page 14 note 25 when OCR reads its raised marker as 2s", async ()
   const plain = await copyPetitionSelection(14, 9, 10, { textPage, markdown: false });
   assert.equal(plain, null);
 });
+
+
+test("repairs flattened OCR words without changing compounds, URLs, or citations", () => {
+  const source = "clearing cor-porations and the following securi-ties depositories; regu-lations, self-regulatory, book-entry, co-operate, re-sign, 17Ad-10, https://example.org/cor-porations";
+  const expected = "clearing corporations and the following securities depositories; regulations, self-regulatory, book-entry, co-operate, re-sign, 17Ad-10, https://example.org/cor-porations";
+  assert.equal(markdownFromRuns([{ text: source }]), expected);
+  assert.equal(markdownFromRuns([{ text: source }], { markdown: false }), expected);
+  assert.equal(markdownFromRuns([{ text: source }], { reflow: false }), source);
+});
+
+test("rejoins wrapped words and retains genuine compound hyphens", () => {
+  const runs = [
+    { text: "clearing cor-" },
+    { text: "porations and securi-", wrapBefore: true },
+    { text: "ties in a self-", newLine: true },
+    { text: "regulatory system", wrapBefore: true },
+  ];
+  assert.equal(markdownFromRuns(runs), "clearing corporations and securities in a self-regulatory system");
+  assert.equal(markdownFromRuns(runs, { markdown: false }), "clearing corporations and securities in a self-regulatory system");
+  assert.equal(markdownFromRuns([{ text: "cor-" }, { text: "porations", newPage: true, newLine: true }]), "cor-\n\nporations");
+  assert.equal(markdownFromRuns([{ text: "securi-" }, { text: "ties", newParagraph: true, wrapBefore: true }]), "securi-\n\nties");
+  assert.equal(markdownFromRuns([{ text: "cor\u00adporations", italic: true }]), "_corporations_");
+  assert.equal(markdownFromRuns([{ text: "cor-", italic: true }, { text: "porations", italic: true, newLine: true }]), "_corporations_");
+});
+
+test("marks geometric hyphen wraps only in the same column", () => {
+  const line = (str, x, y) => ({ str, width: str.length * 5, height: 10,
+    dir: "ltr", transform: [10, 0, 0, 10, x, y] });
+  const items = [line("clearing cor-", 80, 200), line("porations", 80, 188)];
+  const spans = items.map(() => ({ dataset: {} }));
+  markPdfTextStyles({}, { items, styles: {} }, spans);
+  assert.equal(spans[1].dataset.markdownWrapBefore, "true");
+  assert.equal(spans[1].dataset.markdownSpaceBefore, undefined);
+  const other = items.map(() => ({ dataset: {} }));
+  markPdfTextStyles({}, { items: [items[0], line("porations", 280, 188)], styles: {} }, other);
+  assert.equal(other[1].dataset.markdownWrapBefore, undefined);
+});
+
+test("plain copy of flattened untagged OCR is intercepted only when reflow repairs text", () => {
+  const page = {};
+  const layer = { closest: selector => selector === ".text-layer" ? layer : null };
+  const node = { textContent: "clearing cor-porations and securi-ties", parentElement: layer };
+  const span = { dataset: { markdownItem: "true" }, closest: () => page };
+  const root = { contains: element => element === layer, querySelectorAll: () => [span] };
+  const selection = { isCollapsed: false, rangeCount: 1, anchorNode: node, focusNode: node,
+    getRangeAt: () => ({ intersectsNode: () => true }) };
+  const doc = { createTreeWalker: () => ({ nextNode() {
+    if (this.done) return false;
+    this.done = true;
+    this.currentNode = node;
+    return true;
+  } }) };
+  const oldFilter = globalThis.NodeFilter;
+  globalThis.NodeFilter = { SHOW_TEXT: 4 };
+  try {
+    assert.equal(selectionToMarkdown(root, selection, doc, { markdown: false }), "clearing corporations and securities");
+    assert.equal(selectionToMarkdown(root, selection, doc, { markdown: false, reflow: false }), null);
+    node.textContent = "a book-entry security";
+    assert.equal(selectionToMarkdown(root, selection, doc, { markdown: false }), null);
+  } finally {
+    if (oldFilter === undefined) delete globalThis.NodeFilter;
+    else globalThis.NodeFilter = oldFilter;
+  }
+});

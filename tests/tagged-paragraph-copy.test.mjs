@@ -41,9 +41,9 @@ test('joins printed lines within tagged paragraphs but separates distinct paragr
  assert.equal(markdownFromRuns(runs,{reflow:false}),'The opening\nparagraph\nAnother one.');
 });
 
-test('does not join untagged lines or guess at hyphenation',()=>{
+test('preserves ordinary untagged line breaks and ambiguous compound hyphens',()=>{
  assert.equal(markdownFromRuns([{text:'first'},{text:'second',newLine:true}]),'first\nsecond');
- assert.equal(markdownFromRuns([{text:'co-',role:'P',block:'1'},{text:'operate',newLine:true,role:'P',block:'1'}]),'co- operate');
+ assert.equal(markdownFromRuns([{text:'co-',role:'P',block:'1'},{text:'operate',newLine:true,role:'P',block:'1'}]),'co-operate');
 });
 
 test('preserves italic emphasis across soft printed line breaks',()=>{
