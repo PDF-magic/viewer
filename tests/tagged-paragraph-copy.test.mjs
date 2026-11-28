@@ -4,6 +4,17 @@ import {
   markdownFromRuns, structureContentOrder, markPdfTextStructure,
   selectionToMarkdown, installMarkdownCopy,
 } from "../src/viewer/selection/markdown-copy.js";
+import { markdownTableFromRuns } from "../src/viewer/selection/markdown-table.js";
+
+test('copies text-only tables using the PDF structure tree', () => {
+  const row = (role, ids) => ({ role: 'TR', children: ids.map(id => ({ role, children: [{ type: 'content', id }] })) });
+  const table = { role: 'Table', children: [row('TH', ['a', 'b']), row('TD', ['c', 'd'])] };
+  const spans = ['Field', 'Value', 'Status', 'Open | Active'].map(text => ({ text, dataset: {} }));
+  const wrappers = ['a', 'b', 'c', 'd'].map((id, index) => ({ id, querySelectorAll: () => [spans[index]] }));
+  markPdfTextStructure({ querySelectorAll: () => wrappers }, table);
+  const runs = spans.map(span => ({ text: span.text, tableCell: span.dataset.markdownTableCell.split(',').map(Number) }));
+  assert.equal(markdownTableFromRuns(runs).text, '| Field | Value |\n| --- | --- |\n| Status | Open \\| Active |');
+});
 
 const tree = {role:'Root', children:[
  {role:'Document',children:[

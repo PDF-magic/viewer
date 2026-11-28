@@ -1,7 +1,8 @@
-function cellText(runs) {
+function cellText(runs, reflow = false) {
   return runs.map((run, index) => {
     const previous = runs[index - 1];
-    const separated = previous && run.x - previous.x - previous.width > Math.max(0.7, run.height * 0.12);
+    const separated = previous && (run.x - previous.x - previous.width > Math.max(0.7, run.height * 0.12) ||
+      (reflow && (previous.eol || run.spaceBefore)));
     return (separated ? ' ' : '') + run.text;
   }).join('').trim().replace(/\s+/gu, ' ');
 }
@@ -77,7 +78,7 @@ function taggedTable(runs) {
   const table = runs[first].tableCell[0];
   const rows = new Map();
   let last = first;
-  for (; runs[last]?.tableCell?.[0] === table; last += 1) {
+  for (; runs[last]?.tableCell?.[0] === table && runs[last].page === runs[first].page; last += 1) {
     const run = runs[last];
     const [, row, cell, header] = run.tableCell;
     if (!rows.has(row)) rows.set(row, new Map());
@@ -88,8 +89,9 @@ function taggedTable(runs) {
   const grid = [...rows.values()].map(cells => [...cells.values()]);
   const columns = grid[0].length;
   if (grid.length < 2 || columns < 2 || grid.some(row => row.length !== columns)) return null;
-  const header = grid[0].some(cell => cell.header) ? grid.shift().map(cell => cellText(cell.runs)) : Array(columns).fill('');
-  return { first, last: last - 1, text: pipeTable(header, grid.map(row => row.map(cell => cellText(cell.runs)))) };
+  const textRow = row => row.map(cell => cellText(cell.runs, true));
+  const header = grid[0].some(cell => cell.header) ? textRow(grid.shift()) : Array(columns).fill('');
+  return { first, last: last - 1, text: pipeTable(header, grid.map(textRow)) };
 }
 
 // Scans often tag an entire table as one Div. Use the printed baselines and
