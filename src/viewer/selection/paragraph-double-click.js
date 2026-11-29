@@ -39,7 +39,7 @@ function visualLines(items) {
   return lines.sort((a, b) => a.top - b.top || a.left - b.left);
 }
 
-function continuesParagraph(previous, next) {
+function continuesParagraph(previous, next, following) {
   const height = Math.max(previous.height, next.height);
   const separation = next.top - previous.top;
   if (separation < height * 0.55 || separation > height * 1.95) return false;
@@ -51,11 +51,17 @@ function continuesParagraph(previous, next) {
   if (Math.max(previous.height, next.height) / Math.min(previous.height, next.height) > 1.55) return false;
   // First-line indentation marks a new paragraph; dedenting a wrapped
   // second line is expected.
-  if (next.left - previous.left > height * 1.7) return false;
+  const indent = next.left - previous.left;
+  if (indent > height * 1.7) return false;
+  const previousText = previous.items.map(item => item.text).join('');
+  const endsSentence = /[.!?][”"')\]]?\s*$/.test(previousText);
+  // A modest first-line indent can be the only visible break in justified
+  // text. The following line returns to the body margin on a first-line indent.
+  if (endsSentence && indent > height * 0.8 && following &&
+      Math.abs(following.left - previous.left) < height * 0.25) return false;
   // A short sentence-ending line followed by a full line at the same margin
   // is often an unindented paragraph boundary.
-  const previousText = previous.items.map(item => item.text).join('');
-  if (/[.!?][”"')\]]?\s*$/.test(previousText) &&
+  if (endsSentence &&
       previous.right - previous.left > height * 5 &&
       Math.abs(next.left - previous.left) < height * 1.2 &&
       previous.right < next.right - height * 3 &&
@@ -82,8 +88,9 @@ export function paragraphAtSpan(spans, clickedSpan) {
     Math.min(line.right, anchor.right) > Math.max(line.left, anchor.left));
   const index = columnLines.indexOf(anchor);
   let start = index, end = index;
-  while (start > 0 && continuesParagraph(columnLines[start - 1], columnLines[start])) start--;
-  while (end < columnLines.length - 1 && continuesParagraph(columnLines[end], columnLines[end + 1])) end++;
+  while (start > 0 && continuesParagraph(columnLines[start - 1], columnLines[start], columnLines[start + 1])) start--;
+  while (end < columnLines.length - 1 &&
+      continuesParagraph(columnLines[end], columnLines[end + 1], columnLines[end + 2])) end++;
   const paragraphLines = columnLines.slice(start, end + 1);
   return { lines: paragraphLines, spans: paragraphLines.flatMap(line => line.items.map(item => item.span)) };
 }

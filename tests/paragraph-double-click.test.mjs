@@ -20,6 +20,25 @@ test('selects all wrapped lines but stops at a new paragraph indent', () => {
   assert.deepEqual(paragraphAtSpan([a,b,c,d,e],e).spans, [d,e]);
 });
 
+test('splits tightly set paragraphs with a modest first-line indent', () => {
+  // Page 2 of the Bitcoin whitepaper uses a 26px indent with 18px text
+  // and the same 21px baseline spacing on both sides of the break.
+  const a = span('The first paragraph starts here', 262, 0, 685, {}, 18);
+  const b = span('and continues to this almost full last line.', 236, 21, 684, {}, 18);
+  const c = span('The second paragraph begins here', 262, 42, 686, {}, 18);
+  const d = span('and wraps back to the margin.', 236, 63, 360, {}, 18);
+  const spans = [a, b, c, d];
+  assert.deepEqual(paragraphAtSpan(spans, b).spans, [a, b]);
+  assert.deepEqual(paragraphAtSpan(spans, c).spans, [c, d]);
+});
+
+test('keeps hanging indents with their opening line', () => {
+  const a = span('Opening line ends in a complete sentence.', 236, 0, 710, {}, 18);
+  const b = span('The hanging indent continues here', 262, 21, 686, {}, 18);
+  const c = span('and stays indented on the final line.', 262, 42, 360, {}, 18);
+  assert.deepEqual(paragraphAtSpan([a, b, c], b).spans, [a, b, c]);
+});
+
 test('uses semantic tags instead of visual guesses when available', () => {
   const a = span('Tagged paragraph line one',20,20,175,{copyBlock:'5',copyRole:'P'});
   const b = span('line two',20,35,80,{copyBlock:'5',copyRole:'P'});
