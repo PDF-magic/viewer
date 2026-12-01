@@ -248,6 +248,15 @@ def load_config() -> dict[str, object]:
     return json.loads(HOST_CONFIG.read_text())
 
 
+def enhancer_script() -> Path:
+    enhancer_dir = Path(str(load_config()["enhancer_dir"])).expanduser().resolve()
+    for name in ("ocr/scan.sh", "ocr-scanned-pdf.sh"):
+        script = enhancer_dir / name
+        if script.is_file():
+            return script
+    raise FileNotFoundError(f"enhancer script not found in {enhancer_dir} (expected ocr/scan.sh or ocr-scanned-pdf.sh)")
+
+
 def safe_stem(source_url: str) -> str:
     parsed = urlparse(source_url)
     candidate = Path(unquote(parsed.path)).name or "document.pdf"
@@ -602,11 +611,7 @@ def enhance_pdf(
     extract_model: str | None = None,
     review_model: str | None = None,
 ) -> Path:
-    config = load_config()
-    enhancer_dir = Path(str(config["enhancer_dir"])).expanduser().resolve()
-    enhancer = enhancer_dir / "ocr-scanned-pdf.sh"
-    if not enhancer.is_file():
-        raise FileNotFoundError(f"enhancer script not found: {enhancer}")
+    enhancer = enhancer_script()
 
     with tempfile.TemporaryDirectory(prefix="pdf-magic-enhancer-") as temp_name:
         temporary_directory = Path(temp_name)
@@ -745,7 +750,7 @@ def main() -> int:
     try:
         message = read_message()
         if message.get("action") == "list-ollama-models":
-            load_config()
+            enhancer_script()
             ensure_ollama(lambda _: None)
             send_message(ollama_models())
             return 0
