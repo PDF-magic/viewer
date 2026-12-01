@@ -1,13 +1,24 @@
-@media (min-width: 701px) {
-  html:not(.minimap-disabled):not(.minimap-collapsed) {
-    scrollbar-width: none;
-  }
+html:not(.minimap-disabled)::-webkit-scrollbar:horizontal,
+html:not(.minimap-disabled) body::-webkit-scrollbar:horizontal {
+  height: 10px;
+  background: var(--body-bg);
+}
 
+html:not(.minimap-disabled)::-webkit-scrollbar-thumb:horizontal,
+html:not(.minimap-disabled) body::-webkit-scrollbar-thumb:horizontal,
+html.minimap-collapsed:not(.minimap-disabled)::-webkit-scrollbar-thumb:vertical,
+html.minimap-collapsed:not(.minimap-disabled) body::-webkit-scrollbar-thumb:vertical {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--accent, #43af49);
+  background-clip: content-box;
+}
+
+@media (min-width: 701px) {
+  /* The expanded minimap replaces the vertical scrollbar only. */
   html:not(.minimap-disabled):not(.minimap-collapsed)::-webkit-scrollbar,
   html:not(.minimap-disabled):not(.minimap-collapsed) body::-webkit-scrollbar {
-    display: none;
     width: 0;
-    height: 0;
   }
 
   html.minimap-collapsed:not(.minimap-disabled) {
@@ -19,22 +30,18 @@
   html.minimap-collapsed:not(.minimap-disabled)::-webkit-scrollbar,
   html.minimap-collapsed:not(.minimap-disabled) body::-webkit-scrollbar {
     width: 10px;
+  }
+
+  html.minimap-collapsed:not(.minimap-disabled)::-webkit-scrollbar:vertical,
+  html.minimap-collapsed:not(.minimap-disabled) body::-webkit-scrollbar:vertical {
     background: var(--native-scrollbar-background);
   }
 
-  html.minimap-collapsed:not(.minimap-disabled)::-webkit-scrollbar-track,
-  html.minimap-collapsed:not(.minimap-disabled) body::-webkit-scrollbar-track {
+  html.minimap-collapsed:not(.minimap-disabled)::-webkit-scrollbar-track:vertical,
+  html.minimap-collapsed:not(.minimap-disabled) body::-webkit-scrollbar-track:vertical {
     background: var(--body-bg);
     margin-top: var(--native-scrollbar-top);
     margin-bottom: var(--native-scrollbar-bottom);
-  }
-
-  html.minimap-collapsed:not(.minimap-disabled)::-webkit-scrollbar-thumb,
-  html.minimap-collapsed:not(.minimap-disabled) body::-webkit-scrollbar-thumb {
-    border: 2px solid transparent;
-    border-radius: 999px;
-    background: var(--accent, #43af49);
-    background-clip: content-box;
   }
 
   html:not(.minimap-disabled):not(.minimap-collapsed) .viewer {
