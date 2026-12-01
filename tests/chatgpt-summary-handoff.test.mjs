@@ -8,7 +8,10 @@ const prompt = "Summarize the attached PDF.\n\nSource URL: https://example.com/s
 const requestId = "12345678-1234-1234-1234-123456789abc";
 const storageKey = "pdf-viewer-chatgpt-summary:" + requestId;
 
-function setup({ background = false, hydrateDuringUpload = false, attachmentRequired = true } = {}) {
+function setup({
+  background = false, hydrateDuringUpload = false, attachmentRequired = true,
+  failAttachment = false, throwOnMessage = null,
+} = {}) {
   const observers = new Set();
   const listeners = new Map();
   const calls = [];
@@ -43,6 +46,7 @@ function setup({ background = false, hydrateDuringUpload = false, attachmentRequ
     accept: ".pdf", disabled: false, files: [],
     dispatchEvent(event) {
       assert.equal(event.type, "change");
+      if (failAttachment) throw new Error("Attachment failed");
       uploads.push(this.files[0]);
       state.chip = true;
       state.chipFilename = this.files[0].name;
@@ -75,7 +79,12 @@ function setup({ background = false, hydrateDuringUpload = false, attachmentRequ
     getSelection() { return null; },
     addEventListener(name, fn) { listeners.set("window-" + name, fn); },
     removeEventListener(name) { listeners.delete("window-" + name); },
-    setTimeout, clearTimeout,
+    setTimeout(fn, ms) {
+      const timer = setTimeout(fn, ms);
+      if (ms === 12000) timer.unref();
+      return timer;
+    },
+    clearTimeout,
   };
   const statusElements = new Map();
   const document = {
@@ -113,12 +122,26 @@ function setup({ background = false, hydrateDuringUpload = false, attachmentRequ
     runtime: {
       connect(options) {
         const handlers = new Map();
+        let disconnected = false;
         const port = {
           name: options.name,
           onMessage: { addListener(fn) { handlers.set("message", fn); } },
           onDisconnect: { addListener(fn) { handlers.set("disconnect", fn); } },
-          postMessage(message) { calls.push(["port", message]); },
-          disconnect() { calls.push(["disconnect"]); },
+          postMessage(message) {
+            if (disconnected || message.type === throwOnMessage) {
+              throw new Error("Attempting to use a disconnected port object");
+            }
+            calls.push(["port", message]);
+          },
+          disconnect() {
+            if (disconnected) throw new Error("Port already disconnected");
+            disconnected = true;
+            calls.push(["disconnect"]);
+          },
+          remoteDisconnect() {
+            disconnected = true;
+            handlers.get("disconnect")?.();
+          },
           deliver(message) { handlers.get("message")?.(message); },
         };
         calls.push(["connect", port.name]);
@@ -194,4 +217,50 @@ test("reused summary skips the PDF relay and submits the prompt", async () => {
   assert.equal(app.ports.length, 0);
   assert.equal(app.state.submitted, 1);
   assert.equal(app.state.sentPrompt, prompt);
+});
+
+test("a disconnected port after complete PDF receipt does not invalidate a successful send", async () => {
+  const app = setup();
+  await app.flush();
+  app.sendPdf();
+  app.ports[0].remoteDisconnect();
+  await app.flush();
+  assert.equal(app.uploads.length, 1);
+  assert.equal(app.state.submitted, 1);
+  assert.equal(app.state.sentPrompt, prompt);
+  assert.equal(app.getPrompt(), prompt);
+  assert.ok(app.calls.some(([action, key]) => action === "remove" && key === storageKey));
+  assert.equal(app.getStatus(), undefined);
+});
+
+test("a finish notification racing with disconnect preserves successful submission", async () => {
+  const app = setup({ throwOnMessage: "finish" });
+  await app.flush();
+  app.sendPdf();
+  await app.flush();
+  assert.equal(app.state.submitted, 1);
+  assert.equal(app.getPrompt(), prompt);
+  assert.ok(app.calls.some(([action, key]) => action === "remove" && key === storageKey));
+  assert.equal(app.getStatus(), undefined);
+});
+
+test("a failed cancellation still leaves an unsent draft and cleans up storage", async () => {
+  const app = setup({ failAttachment: true, throwOnMessage: "cancel" });
+  await app.flush();
+  app.sendPdf();
+  await app.flush();
+  assert.equal(app.state.submitted, 0);
+  assert.match(app.getPrompt(), /Attach it manually before sending/);
+  assert.ok(app.calls.some(([action, key]) => action === "remove" && key === storageKey));
+});
+
+test("a disconnect before complete PDF receipt fails without sending a summary", async () => {
+  const app = setup();
+  await app.flush();
+  app.ports[0].remoteDisconnect();
+  await app.flush();
+  assert.equal(app.state.submitted, 0);
+  assert.equal(app.uploads.length, 0);
+  assert.match(app.getPrompt(), /PDF transfer disconnected/);
+  assert.ok(app.calls.some(([action, key]) => action === "remove" && key === storageKey));
 });
