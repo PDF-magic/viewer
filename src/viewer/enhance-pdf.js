@@ -22,6 +22,8 @@ const modelPopover = document.querySelector("#enhancer-model-popover");
 const modelForm = document.querySelector("#enhancer-model-form");
 const extractModel = document.querySelector("#enhancer-extract-model");
 const reviewModel = document.querySelector("#enhancer-review-model");
+const performanceSelect = document.querySelector("#enhancer-performance");
+const performanceProfiles = ["background", "balanced", "maximum"];
 const modelStatus = document.querySelector("#enhancer-model-status");
 const modelStart = document.querySelector("#enhancer-model-start");
 const modelRefresh = document.querySelector("#enhancer-model-refresh");
@@ -428,6 +430,7 @@ function modelRequest(message, onProgress = () => {}) {
 
 function syncModelControls() {
   extractModel.disabled = reviewModel.disabled = modelRefresh.disabled = modelDownload.disabled = modelName.disabled = modelsBusy;
+  if (performanceSelect) performanceSelect.disabled = modelsBusy;
   modelStart.disabled = modelsBusy || !installedModels.includes(extractModel.value) || !installedModels.includes(reviewModel.value);
 }
 
@@ -483,6 +486,10 @@ async function openEnhancementOptions(anchor) {
   try {
     preferredModels = (await chrome.storage.local.get(MODEL_PREF_KEY))[MODEL_PREF_KEY] || {};
   } catch { /* Session selections still work without storage. */ }
+  if (performanceSelect) {
+    performanceSelect.value = performanceProfiles.includes(preferredModels.performanceProfile)
+      ? preferredModels.performanceProfile : "background";
+  }
   await refreshModels();
 }
 
@@ -520,7 +527,11 @@ modelDownload.addEventListener("click", async () => {
 modelForm.addEventListener("submit", async event => {
   event.preventDefault();
   if (modelStart.disabled || modelsBusy) return;
-  const models = { extractModel: extractModel.value, reviewModel: reviewModel.value };
+  const models = {
+    extractModel: extractModel.value,
+    reviewModel: reviewModel.value,
+    performanceProfile: performanceProfiles.includes(performanceSelect?.value) ? performanceSelect.value : "background",
+  };
   modelPopover.hidePopover();
   preferredModels = models;
   try {

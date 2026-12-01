@@ -314,6 +314,16 @@ raise SystemExit(host.main())
         self.assertEqual(json.loads(request.call_args.args[0].data), {"model": "vision:latest", "stream": True})
         self.assertEqual(send.call_args_list[0].args[0]["completed"], 1)
 
+    def test_performance_profile_is_forwarded_and_validated(self):
+        self.assertEqual(host.selected_models({"performanceProfile": "balanced"}), {"performance": "balanced"})
+        with self.assertRaisesRegex(ValueError, "performance profile"):
+            host.selected_models({"performanceProfile": "invalid"})
+
+    def test_performance_profile_reaches_subprocess(self):
+        with patch.object(host.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run:
+            host.run_enhancer(["test"], False, performance="balanced")
+        self.assertEqual(run.call_args.kwargs["env"]["PDF_MAGIC_PERFORMANCE"], "balanced")
+
     def test_selected_models_are_forwarded_and_validated(self):
         self.assertEqual(host.enhancement_options("deep", "vision:latest", "other:7b"),
                          ["--force-ocr", "--ai-review", "--extract-model", "vision:latest",

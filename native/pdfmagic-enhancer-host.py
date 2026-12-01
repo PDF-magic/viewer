@@ -515,16 +515,24 @@ def progress_from_log(line: str) -> dict[str, object] | None:
     return None
 
 
-def run_enhancer(command: list[str], progress: bool, report_progress=None, *, checkpoint: Path | None = None) -> None:
+def performance_profile(value: object) -> str:
+    if not isinstance(value, str) or value not in {"background", "balanced", "maximum"}:
+        raise ValueError("unsupported enhancement performance profile")
+    return value
+
+
+def run_enhancer(command: list[str], progress: bool, report_progress=None, *, checkpoint: Path | None = None,
+                 performance: str = "background") -> None:
+    environment = {**os.environ, "PYTHONUNBUFFERED": "1",
+                   "PDF_MAGIC_PERFORMANCE": performance_profile(performance)}
+    if checkpoint is not None:
+        environment["PDF_MAGIC_REVIEW_CHECKPOINT"] = str(checkpoint)
     if not progress and report_progress is None:
-        result = subprocess.run(command, stdout=sys.stderr, stderr=subprocess.PIPE, text=True)
+        result = subprocess.run(command, stdout=sys.stderr, stderr=subprocess.PIPE, text=True, env=environment)
         if result.returncode:
             raise RuntimeError(result.stderr.strip()[-2000:] or f"PDF enhancement failed (exit {result.returncode})")
         return
     logs = deque(maxlen=80)
-    environment = {**os.environ, "PYTHONUNBUFFERED": "1"}
-    if checkpoint is not None:
-        environment["PDF_MAGIC_REVIEW_CHECKPOINT"] = str(checkpoint)
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           text=True, bufsize=1, env=environment) as process:
         for line in process.stdout:
@@ -584,9 +592,12 @@ def pull_ollama_model(name: str) -> None:
 
 
 def selected_models(message: dict[str, object]) -> dict[str, str]:
-    return {key: model_name(message[field])
-            for field, key in (("extractModel", "extract_model"), ("reviewModel", "review_model"))
-            if field in message}
+    options = {key: model_name(message[field])
+               for field, key in (("extractModel", "extract_model"), ("reviewModel", "review_model"))
+               if field in message}
+    if "performanceProfile" in message:
+        options["performance"] = performance_profile(message["performanceProfile"])
+    return options
 
 
 def enhancement_options(mode: str, extract_model: str | None = None,
@@ -610,7 +621,9 @@ def enhance_pdf(
     enhancement_mode: str = "deep",
     extract_model: str | None = None,
     review_model: str | None = None,
+    performance: str = "background",
 ) -> Path:
+    performance = performance_profile(performance)
     enhancer = enhancer_script()
 
     with tempfile.TemporaryDirectory(prefix="pdf-magic-enhancer-") as temp_name:
@@ -648,7 +661,7 @@ def enhance_pdf(
             output_path = unique_output(output_directory, safe_stem(source_url))
             run_enhancer(
                 ["/bin/bash", str(enhancer), str(input_path), str(output_path), *options],
-                progress, report_progress=report, checkpoint=checkpoint,
+                progress, report_progress=report, checkpoint=checkpoint, performance=performance,
             )
             report({"type": "progress", "stage": "finalizing"})
             output_path = rename_for_ocr_title(output_path)
