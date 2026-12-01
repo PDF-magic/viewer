@@ -1,6 +1,7 @@
 """Exercise the installer's generated native launcher without user settings."""
 
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -54,6 +55,42 @@ class NativeHostLinkTest(unittest.TestCase):
             source, installed = self.install(Path(directory), linked=False)
             self.assertEqual(self.run_host(installed), "installed fallback")
             self.assertFalse(installed.with_name("pdfmagic-enhancer-host-fallback.py").exists())
+
+    def test_installer_matches_checkout_by_git_origin_without_ocr_scripts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory).resolve()
+            checkout = home / "My Enhancer"
+            checkout.mkdir()
+            subprocess.run(["git", "init", "-q", str(checkout)], check=True)
+            subprocess.run([
+                "git", "-C", str(checkout), "remote", "add", "origin",
+                "git@github.com:PDF-magic/enhancer.git",
+            ], check=True)
+            nested = checkout / "nested"
+            nested.mkdir()
+            (nested / "ocr-scanned-pdf.sh").touch()
+            setup = checkout / "setup" / "python.sh"
+            setup.parent.mkdir()
+            setup.write_text('touch "$HOME/python-setup-ran"\n')
+            args = ["/bin/bash", str(INSTALLER), EXTENSION_ID, "--directory", "~/My Enhancer", "--repo"]
+            environment = {**os.environ, "HOME": str(home), "PDF_MAGIC_SETUP_APPROVED": "1"}
+            wrong_repo = subprocess.run(args + ["https://github.com/other/enhancer.git"],
+                                        env=environment, capture_output=True, text=True)
+            self.assertEqual(wrong_repo.returncode, 1)
+            self.assertIn("does not match selected repository", wrong_repo.stderr)
+            selected_repo = "https://github.com/pdf-magic/Enhancer.git/"
+            subdirectory = subprocess.run(
+                ["/bin/bash", str(INSTALLER), EXTENSION_ID, "--directory", str(nested), "--repo", selected_repo],
+                env=environment, capture_output=True, text=True,
+            )
+            self.assertEqual(subdirectory.returncode, 1)
+            self.assertIn("Choose the root", subdirectory.stderr)
+            self.assertFalse((home / "python-setup-ran").exists())
+            subprocess.run(args + [selected_repo],
+                           env=environment, check=True, capture_output=True, text=True)
+            self.assertTrue((home / "python-setup-ran").is_file())
+            config = json.loads((home / ".config/pdf-magic/enhancer-host.json").read_text())
+            self.assertEqual(config["enhancer_dir"], str(checkout))
 
 
 if __name__ == "__main__":

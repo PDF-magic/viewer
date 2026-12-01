@@ -19,7 +19,9 @@ class EnhancerCliTest(unittest.TestCase):
             folder = Path(directory).resolve()
             enhancer_dir = folder / "enhancer"
             enhancer_dir.mkdir()
-            executable = enhancer_dir / "ocr-scanned-pdf.sh"
+            (enhancer_dir / "ocr-scanned-pdf.sh").touch()
+            executable = enhancer_dir / "ocr" / "scan.sh"
+            executable.parent.mkdir()
             executable.write_text("#!/usr/bin/env bash\n")
             input_file = folder / "input.pdf"
             input_file.write_bytes(b"%PDF-1.7\n")

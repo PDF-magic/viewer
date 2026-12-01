@@ -128,57 +128,81 @@ case "$(uname -s)" in
     ;;
 esac
 
+github_repository_path() {
+  local url
+  url=$(printf '%s' "$1" | LC_ALL=C tr '[:upper:]' '[:lower:]')
+  case "$url" in
+    https://github.com/*) url=${url#https://github.com/} ;;
+    git@github.com:*) url=${url#git@github.com:} ;;
+    ssh://git@github.com/*) url=${url#ssh://git@github.com/} ;;
+    *) return 1 ;;
+  esac
+  url=${url%/}
+  url=${url%.git}
+  [[ "$url" =~ ^[a-z0-9_.-]+/[a-z0-9_.-]+$ ]] || return 1
+  printf '%s\n' "$url"
+}
+
+checkout_repository() {
+  local origin
+  # A subdirectory can inherit its parent repository's origin. Require the root
+  # of a working tree, including linked worktrees whose .git entry is a file.
+  [[ "$(git -C "$1" rev-parse --is-inside-work-tree --show-prefix 2>/dev/null)" == "true" ]] || return 1
+  origin=$(git -C "$1" remote get-url origin 2>/dev/null) || return 1
+  github_repository_path "$origin"
+}
+
+is_pdf_magic_fork() {
+  [[ "$(gh api "repos/$1" --jq 'if .fork and .parent.full_name == "PDF-magic/enhancer" then "yes" else "no" end' 2>/dev/null || true)" == "yes" ]]
+}
+
+if ! command -v git >/dev/null 2>&1; then
+  printf 'git is required to find or acquire PDF-magic/enhancer.\n' >&2
+  exit 1
+fi
+
+repository_url="${repository_arg:-https://github.com/PDF-magic/enhancer.git}"
+chosen_name=$(github_repository_path "$repository_url")
 enhancer_dir=$enhancer_arg
-if [[ -z "$enhancer_dir" && -z "$repository_arg" && -n "$viewer_dir" && -f "$viewer_dir/../enhancer/ocr-scanned-pdf.sh" ]]; then
-  enhancer_dir=$(CDPATH= cd -- "$viewer_dir/../enhancer" && pwd)
+if [[ "$enhancer_dir" == '~/'* ]]; then
+  enhancer_dir="$HOME/${enhancer_dir:2}"
+fi
+if [[ -z "$enhancer_dir" && -z "$repository_arg" && -n "$viewer_dir" ]]; then
+  sibling="$viewer_dir/../enhancer"
+  if [[ "$(checkout_repository "$sibling")" == "$chosen_name" ]]; then
+    enhancer_dir=$(CDPATH= cd -- "$sibling" && pwd)
+  fi
 fi
 if [[ -z "$enhancer_dir" ]]; then
   enhancer_dir=$managed_enhancer_dir
 fi
 
-if [[ -n "$repository_arg" && -f "$enhancer_dir/ocr-scanned-pdf.sh" ]]; then
-  if ! command -v git >/dev/null 2>&1; then
-    printf 'git is required to verify the selected enhancer checkout.\n' >&2
+if [[ -e "$enhancer_dir" || -L "$enhancer_dir" ]]; then
+  if ! existing_name=$(checkout_repository "$enhancer_dir"); then
+    printf 'Choose the root of an existing GitHub Enhancer checkout or a new folder: %s\n' "$enhancer_dir" >&2
     exit 1
   fi
-  existing_remote=$(git -C "$enhancer_dir" remote get-url origin 2>/dev/null || true)
-  # A checkout cloned through SSH is the same fork as its HTTPS URL.
-  existing_name=\${existing_remote#https://github.com/}
-  existing_name=\${existing_name#git@github.com:}
-  existing_name=\${existing_name#ssh://git@github.com/}
-  chosen_name=\${repository_arg#https://github.com/}
-  if [[ -z "$existing_remote" || "\${existing_name%.git}" != "\${chosen_name%.git}" ]]; then
-    printf 'Existing checkout at %s does not match selected repository %s.\n' "$enhancer_dir" "$repository_arg" >&2
-    printf 'Choose a different local checkout folder, or select the existing repository URL.\n' >&2
-    exit 1
+  if [[ "$existing_name" != "$chosen_name" ]]; then
+    if [[ -n "$repository_arg" ]] || ! "$fork_if_available" || ! command -v gh >/dev/null 2>&1 ||
+       ! is_pdf_magic_fork "$existing_name"; then
+      printf 'Existing checkout at %s does not match selected repository %s.\n' "$enhancer_dir" "$repository_url" >&2
+      printf 'Choose a different local checkout folder, or select the existing repository URL.\n' >&2
+      exit 1
+    fi
   fi
-fi
-
-if [[ ! -f "$enhancer_dir/ocr-scanned-pdf.sh" ]]; then
-  if [[ -e "$enhancer_dir" ]]; then
-    printf 'Enhancer destination exists but is not a PDF-magic/enhancer checkout: %s\n' "$enhancer_dir" >&2
-    exit 1
-  fi
-  if ! command -v git >/dev/null 2>&1; then
-    printf 'git is required to acquire PDF-magic/enhancer.\n' >&2
-    exit 1
-  fi
-
-  repository_url="${repository_arg:-https://github.com/PDF-magic/enhancer.git}"
+  printf 'Reusing enhancer checkout: %s\n' "$enhancer_dir"
+else
   if [[ -z "$repository_arg" ]] && "$fork_if_available" && command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
     github_login=$(gh api user --jq .login 2>/dev/null || true)
     if [[ -n "$github_login" ]]; then
-      is_pdf_magic_fork() {
-        [[ "$(gh api "repos/$github_login/enhancer" --jq 'if .fork and .parent.full_name == "PDF-magic/enhancer" then "yes" else "no" end' 2>/dev/null || true)" == "yes" ]]
-      }
-      if ! is_pdf_magic_fork; then
+      if ! is_pdf_magic_fork "$github_login/enhancer"; then
         gh api --method POST repos/PDF-magic/enhancer/forks >/dev/null 2>&1 || true
         for _ in {1..20}; do
-          is_pdf_magic_fork && break
+          is_pdf_magic_fork "$github_login/enhancer" && break
           sleep 0.5
         done
       fi
-      if is_pdf_magic_fork; then
+      if is_pdf_magic_fork "$github_login/enhancer"; then
         repository_url="https://github.com/$github_login/enhancer.git"
         printf 'Using GitHub fork: %s/enhancer\n' "$github_login"
       else
@@ -192,16 +216,15 @@ if [[ ! -f "$enhancer_dir/ocr-scanned-pdf.sh" ]]; then
   git clone "$repository_url" "$enhancer_dir"
 fi
 
-if [[ ! -f "$enhancer_dir/ocr-scanned-pdf.sh" ]]; then
-  printf 'PDF Magic enhancer is missing ocr-scanned-pdf.sh: %s\n' "$enhancer_dir" >&2
-  exit 1
-fi
-
 # The user's explicit installer run also provisions isolated Python packages.
 # Older forks without the setup script retain the legacy interpreter fallback.
-if [[ -f "$enhancer_dir/setup-python-env.sh" ]]; then
+python_setup="$enhancer_dir/setup/python.sh"
+if [[ ! -f "$python_setup" ]]; then
+  python_setup="$enhancer_dir/setup-python-env.sh"
+fi
+if [[ -f "$python_setup" ]]; then
   printf 'Setting up the PDF Enhancer Python virtual environment...\n'
-  /bin/bash "$enhancer_dir/setup-python-env.sh"
+  /bin/bash "$python_setup"
 fi
 
 config_dir="$HOME/.config/pdf-magic"
