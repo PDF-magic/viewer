@@ -216,6 +216,13 @@
         <select id="enhancer-extract-model" required disabled></select>
         <label for="enhancer-review-model">AI review model</label>
         <select id="enhancer-review-model" required disabled></select>
+        <label for="enhancer-performance">Enhancement performance</label>
+        <select id="enhancer-performance">
+          <option value="background" selected>Background — prioritize responsiveness</option>
+          <option value="balanced">Balanced — moderate resource usage</option>
+          <option value="maximum">Maximum — finish as quickly as possible</option>
+        </select>
+        <small>Controls OCR workers and AI pacing, not model quality or hardware acceleration.</small>
         <div class="enhancer-model-actions">
           <button id="enhancer-model-refresh" type="button">Refresh models</button>
           <a href="https://ollama.com/search" target="_blank" rel="noopener noreferrer">Browse Ollama models</a>
