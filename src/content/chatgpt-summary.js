@@ -197,6 +197,20 @@ function findPdfInput() {
   });
 }
 
+// Terminal notifications are advisory: the PDF bytes are already local, and
+// the service worker or viewer may have disconnected while ChatGPT hydrated.
+function notifyTransfer(port, type) {
+  try {
+    port?.postMessage({ type });
+  } catch { /* The transfer endpoint is no longer available. */ }
+}
+
+function closeTransfer(port) {
+  try {
+    port?.disconnect();
+  } catch { /* The transfer endpoint is already closed. */ }
+}
+
 function receivePdf(requestId, onProgress) {
   const port = chrome.runtime.connect({ name: "pdf-summary-target:" + requestId });
   return new Promise((resolve, reject) => {
@@ -206,13 +220,16 @@ function receivePdf(requestId, onProgress) {
     let lastPercent = -1;
     let filename = "document.pdf";
     let done = false;
-    const fail = (error) => {
+    const fail = (error, disconnected = false) => {
       if (done) return;
       done = true;
-      port.disconnect();
       reject(new Error(error));
+      if (!disconnected) closeTransfer(port);
     };
-    port.onDisconnect.addListener(() => fail("PDF transfer disconnected"));
+    port.onDisconnect.addListener(() => {
+      const error = chrome.runtime.lastError?.message;
+      fail(error || "PDF transfer disconnected", true);
+    });
     port.onMessage.addListener((message) => {
       if (done) return;
       try {
@@ -240,8 +257,9 @@ function receivePdf(requestId, onProgress) {
               chunks[0]?.[1] !== 80 || chunks[0]?.[2] !== 68 || chunks[0]?.[3] !== 70) {
             throw new Error("Incomplete or invalid PDF attachment");
           }
+          const file = new File(chunks, filename, { type: "application/pdf" });
           done = true;
-          resolve({ file: new File(chunks, filename, { type: "application/pdf" }), port });
+          resolve({ file, port });
         } else if (message?.type === "error") {
           fail(message.message || "PDF transfer failed");
         }
@@ -319,10 +337,10 @@ async function submitPendingSummary() {
     if (payload.attachmentRequired && payload.conversationKey) {
       void rememberConversation(payload.conversationKey).catch(() => {});
     }
-    port?.postMessage({ type: "finish" });
+    notifyTransfer(port, "finish");
   } catch (error) {
     showHandoffStatus("Automatic summary failed; review the draft before sending.", true);
-    port?.postMessage({ type: "cancel" });
+    notifyTransfer(port, "cancel");
     if (payload.attachmentRequired && payload.conversationKey) {
       const current = await chrome.storage.local.get(payload.conversationKey);
       if (current[payload.conversationKey]?.status === "pending") {
@@ -335,7 +353,7 @@ async function submitPendingSummary() {
     const failedComposer = findComposer() || composer;
     if (failedComposer) setComposerText(failedComposer, draft);
   } finally {
-    port?.disconnect();
+    closeTransfer(port);
     await chrome.storage.local.remove(storageKey);
     clearRequestHash();
     if (submitted) clearHandoffStatus();
