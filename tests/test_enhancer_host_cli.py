@@ -27,7 +27,8 @@ class EnhancerCliTest(unittest.TestCase):
             input_file.write_bytes(b"%PDF-1.7\n")
             output_file = folder / "output.pdf"
             calls = []
-            def capture_command(command, progress, report_progress=None, *, checkpoint=None):
+            def capture_command(command, progress, report_progress=None, *, checkpoint=None, performance):
+                self.assertEqual(performance, "background")
                 calls.append(command)
 
             with (
