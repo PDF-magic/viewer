@@ -117,6 +117,15 @@ test('short overview documents fill the track on tall monitors and after resizin
   }
 });
 
+test('the minimap reaches the document bottom when a horizontal scrollbar takes up space', () => {
+  const f = fixture(2);
+  const root = f.context.document.documentElement;
+  root.clientHeight = f.window.innerHeight - 10;
+  f.sync();
+  vm.runInContext('scrollFromViewportTop(mapHeight - viewportHeight)', f.context);
+  assert.equal(f.window.scrollY, root.scrollHeight - root.clientHeight);
+});
+
 test('explicit local mode keeps natural thumbnail heights and fades the unused tail', () => {
   const f = fixture(2, 1900, { 'pdf-viewer-minimap-mode': 'local' });
   assert.ok(f.classes.has('minimap-local'));
@@ -436,20 +445,28 @@ test('collapsed minimap keeps its accent thumb while offsetting the native scrol
   );
   assert.match(
     styles,
-    /html\.minimap-collapsed:not\(\.minimap-disabled\)::\-webkit-scrollbar[\s\S]*?width:\s*10px;[\s\S]*?background:\s*var\(--native-scrollbar-background\);/,
+    /html\.minimap-collapsed:not\(\.minimap-disabled\) body::-webkit-scrollbar\s*\{\s*width:\s*10px;[\s\S]*?::-webkit-scrollbar:vertical[\s\S]*?background:\s*var\(--native-scrollbar-background\);/,
   );
   assert.match(
     styles,
-    /html\.minimap-collapsed:not\(\.minimap-disabled\)::\-webkit-scrollbar-track,[\s\S]*?background:\s*var\(--body-bg\);[\s\S]*?margin-top:\s*var\(--native-scrollbar-top\);[\s\S]*?margin-bottom:\s*var\(--native-scrollbar-bottom\);/,
+    /html\.minimap-collapsed:not\(\.minimap-disabled\)::-webkit-scrollbar-track:vertical,[\s\S]*?background:\s*var\(--body-bg\);[\s\S]*?margin-top:\s*var\(--native-scrollbar-top\);[\s\S]*?margin-bottom:\s*var\(--native-scrollbar-bottom\);/,
   );
   assert.match(
     styles,
-    /html\.minimap-collapsed:not\(\.minimap-disabled\)::\-webkit-scrollbar-thumb[\s\S]*?border-radius:\s*999px;[\s\S]*?background:\s*var\(--accent, #43af49\);[\s\S]*?background-clip:\s*content-box;/,
+    /html\.minimap-collapsed:not\(\.minimap-disabled\)::-webkit-scrollbar-thumb:vertical[\s\S]*?border-radius:\s*999px;[\s\S]*?background:\s*var\(--accent, #43af49\);[\s\S]*?background-clip:\s*content-box;/,
+  );
+});
+
+test('expanded minimap keeps the native horizontal scrollbar available', () => {
+  assert.match(
+    styles,
+    /html:not\(\.minimap-disabled\)::-webkit-scrollbar:horizontal,[\s\S]*?\{\s*height:\s*10px;/,
   );
   assert.match(
     styles,
-    /html:not\(\.minimap-disabled\):not\(\.minimap-collapsed\)::\-webkit-scrollbar[\s\S]*?display:\s*none;/,
+    /html:not\(\.minimap-disabled\):not\(\.minimap-collapsed\)::-webkit-scrollbar,[\s\S]*?\{\s*width:\s*0;\s*\}/,
   );
+  assert.doesNotMatch(styles, /scrollbar-width:\s*none/);
 });
 
 test('native scrollbar gutter respects toolbar rows, the scrubber, and split-view clearance', () => {

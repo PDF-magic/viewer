@@ -292,9 +292,9 @@ function ensureTiles(pages) {
 }
 
 function documentMetrics() {
-  const documentHeight = Math.max(document.documentElement.scrollHeight, window.innerHeight, 1);
-  const scrollMaximum = Math.max(documentHeight - window.innerHeight, 0);
-  return { documentHeight, scrollMaximum };
+  const visibleHeight = document.documentElement.clientHeight || window.innerHeight;
+  const documentHeight = Math.max(document.documentElement.scrollHeight, visibleHeight, 1);
+  return { documentHeight, scrollMaximum: documentHeight - visibleHeight, visibleHeight };
 }
 
 function viewportTopFromScrollPosition() {
@@ -351,7 +351,7 @@ function syncMinimap() {
 
   viewportHeight = Math.min(
     Math.max(mapHeight, 0),
-    Math.max(18, window.innerHeight * scale),
+    Math.max(18, documentMetrics().visibleHeight * scale),
   );
   minimapTiles = tiles;
   minimapTrackHeight = trackHeight;
