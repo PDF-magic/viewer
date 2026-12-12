@@ -106,15 +106,43 @@ test("sharp pages replace previews and distant sharp pages can immediately resto
   assert.equal(f.previews.cache.entries.has(1), true);
 });
 
-test("foreground rendering runs before background preview rendering", async () => {
+test("nearby previews render while the sharp queue is busy, but distant warming waits", async () => {
   const foreground = deferred();
-  const f = fixture({ count: 1, foreground });
+  const f = fixture({ count: 40, foreground });
   f.previews.start();
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(f.renders.length, 0);
+  assert.deepEqual(f.renders.map(({ number }) => number), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.ok(f.previews.images.has(2), "the next page has a preview before the sharp queue drains");
   foreground.resolve();
   await finish(f.previews);
-  assert.equal(f.renders.length, 1);
+  assert.equal(f.renders.length, 40);
+});
+
+test("scrolling to an uncached window interrupts distant warming's foreground wait", async () => {
+  const foreground = deferred();
+  const f = fixture({ count: 40, foreground });
+  f.previews.start();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(f.renders.length, 9);
+  f.previews.update(30);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(f.renders[9].number, 30);
+  assert.ok(f.previews.images.has(30));
+  assert.ok(f.previews.images.has(31));
+  foreground.resolve();
+  await finish(f.previews);
+  assert.equal(f.renders.length, 40);
+});
+
+test("stopping interrupts a pending foreground wait", async () => {
+  const foreground = deferred();
+  const f = fixture({ count: 40, foreground });
+  f.previews.start();
+  await new Promise((resolve) => setImmediate(resolve));
+  f.previews.stop();
+  await finish(f.previews);
+  assert.equal(f.previews.cache.bytes, 0);
+  foreground.resolve();
 });
 
 test("rotation discards an in-flight old preview and starts a fresh generation", async () => {

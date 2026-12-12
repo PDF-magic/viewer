@@ -121,6 +121,7 @@ export class PagePreviews {
         else if (!this.failed.has(pageNumber)) this.pending.add(pageNumber);
       }
     }
+    this.wakeForegroundWait?.();
     this.pump();
   }
 
@@ -160,6 +161,7 @@ export class PagePreviews {
     this.stopped = true;
     this.generation += 1;
     this.pending.clear();
+    this.wakeForegroundWait?.();
     this.clearImages();
     this.cache.clear();
   }
@@ -188,10 +190,22 @@ export class PagePreviews {
 
   async preparePages(generation) {
     while (!this.stopped && generation === this.generation) {
-      // Give sharp rendering precedence, and let input/paint run between pages.
+      // Nearby previews must not wait behind the entire sharp render window.
+      // Only distant cache warming yields to foreground rendering. Navigation
+      // can interrupt that wait so a newly visible window is served immediately.
       await this.yieldToBrowser();
-      await this.waitForForeground();
       if (this.stopped || generation !== this.generation) return;
+      if (!this.pending.size) {
+        try {
+          await Promise.race([
+            this.waitForForeground(),
+            new Promise((resolve) => { this.wakeForegroundWait = resolve; }),
+          ]);
+        } finally {
+          this.wakeForegroundWait = undefined;
+        }
+        if (this.stopped || generation !== this.generation) return;
+      }
       const pageNumber = this.takeNextPage();
       if (pageNumber === undefined) return;
       let page;
