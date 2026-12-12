@@ -1,7 +1,13 @@
+import { hasPageSizedImage } from "./theme/scanned-page-images.js";
+
 const PREVIEW_WIDTH = 768;
 const MAX_PREVIEW_PIXELS = 1024 * 1024;
 const MAX_PREVIEW_BYTES = 128 * 1024 * 1024;
 const PREVIEW_RADIUS = 8;
+
+function entryBytes(entry) {
+  return entry.blob.size + (entry.overlayBlob?.size || 0);
+}
 
 // Keep encoded images, not canvases or decoded ImageBitmaps. Image-heavy
 // documents fall back to an LRU cache rather than consuming unlimited RAM.
@@ -24,9 +30,9 @@ export class PreviewCache {
 
   set(key, entry) {
     if (this.entries.has(key)) this.delete(key);
-    if (entry.blob.size > this.maxBytes) return;
+    if (entryBytes(entry) > this.maxBytes) return;
     this.entries.set(key, entry);
-    this.bytes += entry.blob.size;
+    this.bytes += entryBytes(entry);
     while (this.bytes > this.maxBytes) {
       this.delete(this.entries.keys().next().value);
     }
@@ -36,7 +42,7 @@ export class PreviewCache {
     const entry = this.entries.get(key);
     if (!entry) return;
     this.entries.delete(key);
-    this.bytes -= entry.blob.size;
+    this.bytes -= entryBytes(entry);
     this.onEvict(key);
   }
 
@@ -51,7 +57,7 @@ function canvasBlob(canvas) {
   });
 }
 
-async function encodeCanvas(canvas, targetBytes, createCanvas) {
+async function encodeCanvas(canvas, targetBytes, createCanvas, alpha = false) {
   let blob = await canvasBlob(canvas);
   let reduced;
   let width = canvas.width;
@@ -63,7 +69,7 @@ async function encodeCanvas(canvas, targetBytes, createCanvas) {
       reduced ||= createCanvas();
       reduced.width = width;
       reduced.height = Math.max(1, Math.floor(canvas.height * width / canvas.width));
-      reduced.getContext("2d", { alpha: false }).drawImage(canvas, 0, 0, reduced.width, reduced.height);
+      reduced.getContext("2d", { alpha }).drawImage(canvas, 0, 0, reduced.width, reduced.height);
       blob = await canvasBlob(reduced);
     }
     return blob;
@@ -77,8 +83,9 @@ export class PagePreviews {
     yieldToBrowser = () => new Promise((resolve) => setTimeout(resolve, 16)),
     createCanvas = () => document.createElement("canvas"),
     createImage = () => document.createElement("img"),
+    createImageOverlay,
     urls = URL, maxBytes = MAX_PREVIEW_BYTES }) {
-    Object.assign(this, { pdfDocument, pages, isSharp, waitForForeground, yieldToBrowser, createCanvas, createImage, urls });
+    Object.assign(this, { pdfDocument, pages, isSharp, waitForForeground, yieldToBrowser, createCanvas, createImage, createImageOverlay, urls });
     this.images = new Map();
     this.cache = new PreviewCache(maxBytes, (pageNumber) => this.hide(pageNumber));
     this.targetBytes = Math.max(4096, Math.floor(maxBytes * 0.85 / pdfDocument.numPages));
@@ -136,10 +143,22 @@ export class PagePreviews {
     image.setAttribute("aria-hidden", "true");
     image.decoding = "async";
     image.src = url;
-    this.images.set(pageNumber, { image, url });
     const container = this.pages[pageNumber - 1];
     container.style.aspectRatio = `${entry.width} / ${entry.height}`;
+    const mounted = { image, url };
     container.append(image);
+    if (entry.overlayBlob) {
+      const overlay = this.createImage();
+      const overlayUrl = this.urls.createObjectURL(entry.overlayBlob);
+      overlay.className = "page-image-overlay page-preview-image-overlay";
+      overlay.alt = "";
+      overlay.setAttribute("aria-hidden", "true");
+      overlay.src = overlayUrl;
+      mounted.overlay = overlay;
+      mounted.overlayUrl = overlayUrl;
+      container.append(overlay);
+    }
+    this.images.set(pageNumber, mounted);
     container.classList.add("previewed");
   }
 
@@ -149,6 +168,11 @@ export class PagePreviews {
     entry.image.removeAttribute("src");
     entry.image.remove();
     this.urls.revokeObjectURL(entry.url);
+    if (entry.overlay) {
+      entry.overlay.removeAttribute("src");
+      entry.overlay.remove();
+      this.urls.revokeObjectURL(entry.overlayUrl);
+    }
     this.images.delete(pageNumber);
     this.pages[pageNumber - 1].classList.remove("previewed");
   }
@@ -210,6 +234,7 @@ export class PagePreviews {
       if (pageNumber === undefined) return;
       let page;
       let canvas;
+      let overlay;
       try {
         page = await this.pdfDocument.getPage(pageNumber);
         if (this.stopped || generation !== this.generation) return;
@@ -219,16 +244,29 @@ export class PagePreviews {
         canvas = this.createCanvas();
         canvas.width = Math.max(1, Math.floor(viewport.width));
         canvas.height = Math.max(1, Math.floor(viewport.height));
-        await page.render({ canvasContext: canvas.getContext("2d", { alpha: false }), viewport }).promise;
-        const blob = await encodeCanvas(canvas, this.targetBytes, this.createCanvas);
+        // Record bounds for this rotation, just as the sharp renderer does.
+        page.imageCoordinates = null;
+        await page.render({ canvasContext: canvas.getContext("2d", { alpha: false }), viewport, recordImages: true }).promise;
         if (this.stopped || generation !== this.generation) return;
-        this.cache.set(pageNumber, { blob, width: viewport.width, height: viewport.height });
+        const imageCoordinates = page.imageCoordinates;
+        if (this.createImageOverlay && imageCoordinates?.length && !hasPageSizedImage(imageCoordinates)) {
+          overlay = this.createImageOverlay(canvas, viewport, imageCoordinates);
+        }
+        const blob = await encodeCanvas(canvas, overlay ? this.targetBytes / 2 : this.targetBytes, this.createCanvas);
+        let overlayBlob;
+        if (overlay) {
+          // Preserve the transparent mask even if its encoding needs resizing.
+          overlayBlob = await encodeCanvas(overlay, this.targetBytes / 2, this.createCanvas, true);
+        }
+        if (this.stopped || generation !== this.generation) return;
+        this.cache.set(pageNumber, { blob, overlayBlob, width: viewport.width, height: viewport.height });
         this.show(pageNumber);
       } catch {
         // One bad page or a failed encoding must not stop preparing the rest.
         if (generation === this.generation) this.failed.add(pageNumber);
       } finally {
         if (canvas) { canvas.width = 0; canvas.height = 0; }
+        if (overlay) { overlay.width = 0; overlay.height = 0; }
         page?.cleanup();
       }
     }

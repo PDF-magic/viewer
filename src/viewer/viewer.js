@@ -798,9 +798,9 @@ async function renderPageNow(pageNumber) {
     transform: renderTransform,
     recordImages: true,
   });
-  const [annotations] = await Promise.all([
+  const [annotations, imageCoordinates] = await Promise.all([
     page.getAnnotations({ intent: "display" }),
-    renderTask.promise,
+    renderTask.promise.then(() => page.imageCoordinates),
     textLayerTask.render(),
   ]);
 
@@ -872,7 +872,6 @@ async function renderPageNow(pageNumber) {
   }
 
   let imageOverlay;
-  const imageCoordinates = page.imageCoordinates;
   if (imageCoordinates?.length && !hasPageSizedImage(imageCoordinates)) {
     imageOverlay = createImageOverlayCanvas(canvas, viewport, imageCoordinates);
   }
@@ -1627,6 +1626,7 @@ async function initialize() {
     pages: pageElements,
     isSharp: (pageNumber) => renderedPages.has(pageNumber) || staleRenderedPages.has(pageNumber),
     waitForForeground: () => renderQueuePromise?.catch(() => {}),
+    createImageOverlay: createImageOverlayCanvas,
   });
   bindControls();
   contentsPageLabels = await pdfDocument.getPageLabels().catch(() => null);
