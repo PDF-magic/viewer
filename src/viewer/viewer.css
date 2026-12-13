@@ -125,8 +125,29 @@ input {
 .enhancement-active .minimap-shell { top: 94px; }
 .toolbar-two-rows.enhancement-active .minimap-shell { top: 142px; }
 
+.enhance-progress-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 19px;
+}
+
+.enhance-pause {
+  border: 1px solid var(--page-border);
+  border-radius: 4px;
+  color: var(--muted);
+  background: var(--control-bg);
+  font: inherit;
+  font-size: 11px;
+  line-height: 14px;
+  padding: 0 8px;
+  cursor: pointer;
+}
+
+.enhance-pause:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
 .enhance-progress-label {
-  margin-bottom: 5px;
   font-size: 12px;
   line-height: 14px;
   color: var(--muted);

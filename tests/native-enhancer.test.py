@@ -45,6 +45,43 @@ class NativeEnhancerTests(unittest.TestCase):
         start.assert_called_once_with()
         self.assertEqual(events, [{"type": "progress", "stage": "review", "completed": 4, "total": 10}])
 
+    def test_pause_controls_renew_and_release_the_job_lease(self):
+        import os
+        import threading
+        import time
+        with tempfile.TemporaryDirectory() as folder:
+            lease = Path(folder) / "pause"
+            reader, writer = os.pipe()
+            stop = threading.Event()
+            thread = threading.Thread(target=host.read_pause_controls, args=(reader, lease, stop))
+            thread.start()
+            def send(action):
+                frame = json.dumps({"action": action}).encode()
+                os.write(writer, struct.pack("<I", len(frame)) + frame)
+            def wait_for(predicate):
+                deadline = time.monotonic() + 3
+                while not predicate() and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                self.assertTrue(predicate())
+            try:
+                send("enhance-pdf-pause")
+                wait_for(lease.exists)
+                send("enhance-pdf-resume")
+                wait_for(lambda: not lease.exists())
+                send("enhance-pdf-pause")
+                wait_for(lease.exists)
+                os.close(writer)
+                writer = None
+                thread.join(3)
+                self.assertFalse(thread.is_alive())
+                self.assertFalse(lease.exists())
+            finally:
+                stop.set()
+                if writer is not None:
+                    os.close(writer)
+                thread.join(3)
+                os.close(reader)
+
     def test_macos_starts_the_ollama_app(self):
         with patch.object(host.sys, "platform", "darwin"), \
              patch.object(host.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as launch:

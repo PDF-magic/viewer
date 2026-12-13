@@ -13,12 +13,14 @@ import json
 import os
 from pathlib import Path
 import re
+import select
 import shlex
 import shutil
 import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from urllib.parse import unquote, urlparse
 from urllib.request import Request, urlopen
@@ -521,35 +523,104 @@ def performance_profile(value: object) -> str:
     return value
 
 
+def read_pause_controls(fd: int, lease: Path, stop: threading.Event) -> None:
+    """Read only job-local pause/resume commands; release the lease on EOF."""
+    buffer = bytearray()
+    paused = False
+    try:
+        while not stop.is_set():
+            if paused:
+                lease.touch()
+            if not select.select([fd], [], [], 0.25)[0]:
+                continue
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                break
+            buffer.extend(chunk)
+            while len(buffer) >= 4:
+                length = struct.unpack_from("<I", buffer)[0]
+                if length > 65536:
+                    return
+                if len(buffer) < length + 4:
+                    break
+                message = json.loads(buffer[4:length + 4])
+                del buffer[:length + 4]
+                action = message.get("action") if isinstance(message, dict) else None
+                if action == "enhance-pdf-pause":
+                    paused = True
+                    lease.touch()
+                elif action == "enhance-pdf-resume":
+                    paused = False
+                    lease.unlink(missing_ok=True)
+    except (OSError, ValueError):
+        # The browser may disconnect midway through a native message.
+        pass
+    finally:
+        lease.unlink(missing_ok=True)
+
+
 def run_enhancer(command: list[str], progress: bool, report_progress=None, *, checkpoint: Path | None = None,
-                 performance: str = "background") -> None:
+                 performance: str = "background", pause_lease: Path | None = None) -> None:
     environment = {**os.environ, "PYTHONUNBUFFERED": "1",
                    "PDF_MAGIC_PERFORMANCE": performance_profile(performance)}
     if checkpoint is not None:
         environment["PDF_MAGIC_REVIEW_CHECKPOINT"] = str(checkpoint)
+    if pause_lease is not None:
+        environment["PDF_MAGIC_PAUSE_LEASE"] = str(pause_lease)
     if not progress and report_progress is None:
         result = subprocess.run(command, stdout=sys.stderr, stderr=subprocess.PIPE, text=True, env=environment)
         if result.returncode:
             raise RuntimeError(result.stderr.strip()[-2000:] or f"PDF enhancement failed (exit {result.returncode})")
         return
     logs = deque(maxlen=80)
+    stop_controls = threading.Event()
+    controls = None
+
+    def finish_controls():
+        stop_controls.set()
+        if controls is not None:
+            controls.join()
+
+    def notify_control(state):
+        try:
+            send_message({"type": "enhancement-control", "state": state})
+        except BrokenPipeError:
+            finish_controls()
+
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           text=True, bufsize=1, env=environment) as process:
-        for line in process.stdout:
-            logs.append(line)
-            print(line, file=sys.stderr, end="")
-            if line.startswith("PDF_MAGIC_OLLAMA_RETRY "):
-                try:
-                    ensure_ollama(lambda _: None)
-                except RuntimeError as error:
-                    print(error, file=sys.stderr)
-            event = progress_from_log(line)
-            if event:
-                if report_progress is not None:
-                    report_progress(event)
-                elif progress:
-                    send_message(event)
-        code = process.wait()
+        try:
+            for line in process.stdout:
+                logs.append(line)
+                print(line, file=sys.stderr, end="")
+                if pause_lease is not None and line.startswith("PDF_MAGIC_CONTROL "):
+                    state = line.strip().split()[-1]
+                    if state == "ready" and controls is None:
+                        controls = threading.Thread(target=read_pause_controls,
+                                                    args=(sys.stdin.fileno(), pause_lease, stop_controls))
+                        controls.start()
+                        notify_control("ready")
+                    elif controls is not None and state in {"paused", "resumed", "done"}:
+                        if state == "done":
+                            finish_controls()
+                        notify_control(state)
+                    continue
+                if line.startswith("PDF_MAGIC_OLLAMA_RETRY "):
+                    try:
+                        ensure_ollama(lambda _: None)
+                    except RuntimeError as error:
+                        print(error, file=sys.stderr)
+                event = progress_from_log(line)
+                if event:
+                    if report_progress is not None:
+                        report_progress(event)
+                    elif progress:
+                        send_message(event)
+            code = process.wait()
+        finally:
+            finish_controls()
+            if controls is not None:
+                notify_control("done")
     if code:
         details = "".join(logs).strip()
         if re.search(r"^RuntimeError: Ollama request failed .*Connection refused", details, re.MULTILINE):
@@ -622,6 +693,7 @@ def enhance_pdf(
     extract_model: str | None = None,
     review_model: str | None = None,
     performance: str = "background",
+    pause_control: bool = False,
 ) -> Path:
     performance = performance_profile(performance)
     enhancer = enhancer_script()
@@ -662,6 +734,7 @@ def enhance_pdf(
             run_enhancer(
                 ["/bin/bash", str(enhancer), str(input_path), str(output_path), *options],
                 progress, report_progress=report, checkpoint=checkpoint, performance=performance,
+                **({"pause_lease": temporary_directory / "pause"} if pause_control and progress else {}),
             )
             report({"type": "progress", "stage": "finalizing"})
             output_path = rename_for_ocr_title(output_path)
@@ -714,6 +787,7 @@ def enhance_uploaded_pdf(message: dict[str, object]) -> Path:
             enhancement_mode=enhancement_mode,
             **selected_models(message),
             **({"progress": True} if message.get("progress") else {}),
+            **({"pause_control": True} if message.get("pauseControl") is True else {}),
         )
 
 
@@ -789,6 +863,7 @@ def main() -> int:
                 enhancement_mode=str(message.get("enhancementMode") or "deep"),
                 **selected_models(message),
                 **({"progress": True} if message.get("progress") else {}),
+                **({"pause_control": True} if message.get("pauseControl") is True else {}),
             )
         )
         send_message(
