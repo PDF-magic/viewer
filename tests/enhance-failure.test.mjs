@@ -16,7 +16,7 @@ function fixture(responseForAction) {
     "enhancer-setup-close", "open-enhancer-setup", "tools-menu", "tools-button",
     "section-nav", "page-number", "toast",
     "enhance-progress", "enhance-progress-bar", "enhance-progress-label",
-    "enhance-progress-percentage", "enhance-error-notice",
+    "enhance-progress-percentage", "enhance-pause", "enhance-error-notice",
     "enhance-error-message", "enhance-install-ollama", "enhance-copy-error", "enhance-dismiss-error",
     "enhance-save-notice", "enhance-save-message", "enhance-save-copy",
     "enhancer-model-popover", "enhancer-model-form", "enhancer-extract-model",

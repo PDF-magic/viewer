@@ -39,6 +39,7 @@ const progressContainer = document.querySelector("#enhance-progress");
 const progressBar = document.querySelector("#enhance-progress-bar");
 const progressLabel = document.querySelector("#enhance-progress-label");
 const progressPercentage = document.querySelector("#enhance-progress-percentage");
+const pauseButton = document.querySelector("#enhance-pause");
 const errorNotice = document.querySelector("#enhance-error-notice");
 const errorMessage = document.querySelector("#enhance-error-message");
 const installOllamaLink = document.querySelector("#enhance-install-ollama");
@@ -52,6 +53,10 @@ let titleResetTimer;
 let toastTimer;
 let lastEnhancementStage = "preparing";
 let pendingSave;
+let controlPort;
+let pauseRequested = false;
+let reviewPaused = false;
+let progressText = "";
 
 function isMissingNativeHost(message) {
   return /native.*(?:host|messag)|host.*(?:not found|not configured)|enhancer script not found|enhancer-host[.]json|native.*exited/i.test(message);
@@ -96,6 +101,32 @@ setupForm.addEventListener("submit", async (event) => {
 });
 
 
+function renderPauseState() {
+  pauseButton.hidden = !controlPort;
+  pauseButton.textContent = pauseRequested ? "Resume" : "Pause";
+  pauseButton.title = pauseRequested ? "Resume PDF enhancement" : "Pause after the current AI request";
+  progressLabel.textContent = reviewPaused
+    ? (pauseRequested ? "Paused · " : "Resuming… · ") + progressText
+    : pauseRequested ? "Pausing… · " + progressText : progressText;
+}
+
+function resetPauseState() {
+  controlPort = undefined;
+  pauseRequested = reviewPaused = false;
+  renderPauseState();
+}
+
+pauseButton.addEventListener("click", () => {
+  if (!controlPort) return;
+  try {
+    controlPort.postMessage({ action: pauseRequested ? "enhance-pdf-resume" : "enhance-pdf-pause" });
+    pauseRequested = !pauseRequested;
+    renderPauseState();
+  } catch {
+    resetPauseState();
+  }
+});
+
 function updateEnhancementProgress(stage, completed, total) {
   lastEnhancementStage = stage;
   progressContainer.hidden = false;
@@ -124,7 +155,8 @@ function updateEnhancementProgress(stage, completed, total) {
     progressBar.removeAttribute("value");
     progressPercentage.hidden = true;
   }
-  progressLabel.textContent = label;
+  progressText = label;
+  renderPauseState();
 }
 
 async function enhanceLoadedPdf(sourceUrl, referenceUrl, models) {
@@ -148,6 +180,19 @@ async function requestEnhancement(sourceUrl, referenceUrl, useLocalPath, models)
   let disconnected = false;
   let disconnectMessage;
   port.onMessage.addListener((response) => {
+    if (response?.type === "enhancement-control") {
+      if (response.state === "ready") {
+        controlPort = port;
+      } else if (response.state === "paused") {
+        reviewPaused = true;
+      } else if (response.state === "resumed") {
+        reviewPaused = false;
+      } else if (response.state === "done") {
+        resetPauseState();
+      }
+      renderPauseState();
+      return;
+    }
     if (response?.type === "progress") {
       updateEnhancementProgress(response.stage, response.completed, response.total);
       return;
@@ -181,14 +226,14 @@ async function requestEnhancement(sourceUrl, referenceUrl, useLocalPath, models)
   try {
     const enhancementMode = "light";
     if (useLocalPath) {
-      return await request({ action: "enhance-pdf", sourceUrl, referenceUrl, enhancementMode, ...models, progress: true });
+      return await request({ action: "enhance-pdf", sourceUrl, referenceUrl, enhancementMode, ...models, progress: true, pauseControl: true });
     }
     const session = await pdfDocumentSessionReady;
     const pdfDocument = session?.document;
     if (!pdfDocument) throw new Error("PDF has not finished loading");
     const data = await pdfDocument.getData();
     updateEnhancementProgress("upload", 0, data.length);
-    await request({ action: "enhance-pdf-start", sourceUrl, referenceUrl, byteLength: data.length, enhancementMode, ...models, progress: true });
+    await request({ action: "enhance-pdf-start", sourceUrl, referenceUrl, byteLength: data.length, enhancementMode, ...models, progress: true, pauseControl: true });
     // Acknowledge each chunk so large PDFs do not fill the native-message queue.
     const chunkSize = 256 * 1024;
     for (let offset = 0; offset < data.length; offset += chunkSize) {
@@ -203,6 +248,7 @@ async function requestEnhancement(sourceUrl, referenceUrl, useLocalPath, models)
     updateEnhancementProgress("ocr");
     return await request({ action: "enhance-pdf-finish" });
   } finally {
+    resetPauseState();
     port.disconnect();
   }
 }

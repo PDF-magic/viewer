@@ -10,7 +10,7 @@ const markup = readFileSync(new URL("../src/viewer.html", import.meta.url), "utf
 async function enhancerFixture(sendNativeMessage, pageNumber = "1", data = new Uint8Array([37, 80, 68, 70, 45]), sourceUrl = "https://example.com/source.pdf", documentOverrides = {}, setupOptions = {}) {
   const elements = new Map();
   const clickHandlers = new Map();
-  for (const id of ["enhance-nav", "enhance-pdf", "section-enhance-pdf", "section-popover", "section-toggle", "install-enhancer", "section-nav", "page-number", "toast", "enhance-progress", "enhance-progress-bar", "enhance-progress-label", "enhance-progress-percentage", "enhancer-setup-dialog", "enhancer-setup-form", "enhancer-setup-close", "enhancer-repository-url", "enhancer-checkout-path", "enhancer-setup-status", "open-enhancer-setup", "tools-menu", "tools-button", "enhance-error-notice", "enhance-error-message", "enhance-install-ollama", "enhance-copy-error", "enhance-dismiss-error", "enhancer-model-popover", "enhancer-model-form", "enhancer-extract-model", "enhancer-review-model", "enhancer-performance", "enhancer-model-status", "enhancer-model-start", "enhancer-model-refresh", "enhancer-model-download", "enhancer-model-name", "enhancer-model-close"]) {
+  for (const id of ["enhance-nav", "enhance-pdf", "section-enhance-pdf", "section-popover", "section-toggle", "install-enhancer", "section-nav", "page-number", "toast", "enhance-progress", "enhance-progress-bar", "enhance-progress-label", "enhance-progress-percentage", "enhance-pause", "enhancer-setup-dialog", "enhancer-setup-form", "enhancer-setup-close", "enhancer-repository-url", "enhancer-checkout-path", "enhancer-setup-status", "open-enhancer-setup", "tools-menu", "tools-button", "enhance-error-notice", "enhance-error-message", "enhance-install-ollama", "enhance-copy-error", "enhance-dismiss-error", "enhancer-model-popover", "enhancer-model-form", "enhancer-extract-model", "enhancer-review-model", "enhancer-performance", "enhancer-model-status", "enhancer-model-start", "enhancer-model-refresh", "enhancer-model-download", "enhancer-model-name", "enhancer-model-close"]) {
     elements.set(`#${id}`, {
       hidden: id !== "enhance-pdf",
       title: "Enhance PDF",
@@ -58,7 +58,17 @@ async function enhancerFixture(sendNativeMessage, pageNumber = "1", data = new U
             if (message.action === "list-ollama-models") {
               messageListener({ ok: true, models: ["deepseek-ocr:latest", "sec-ocr-review:latest", "other:latest"],
                 defaultExtractModel: "deepseek-ocr:latest", defaultReviewModel: "sec-ocr-review:latest" });
+            } else if (message.action === "enhance-pdf-pause") {
+              messageListener({ type: "enhancement-control", state: "paused" });
+            } else if (message.action === "enhance-pdf-resume") {
+              messageListener({ type: "enhancement-control", state: "resumed" });
             } else if (["enhance-pdf", "enhance-pdf-finish"].includes(message.action)) {
+              if (setupOptions.onReviewReady) {
+                messageListener({ type: "progress", stage: "review", completed: 2, total: 4 });
+                messageListener({ type: "enhancement-control", state: "ready" });
+                await setupOptions.onReviewReady(elements, clickHandlers);
+                messageListener({ type: "enhancement-control", state: "done" });
+              }
               const response = await sendNativeMessage(message);
               if (response.ok) {
                 messageListener({ type: "progress", stage: "review", completed: 2, total: 4 });
@@ -294,4 +304,39 @@ test("a denied local path retries with the loaded PDF and opens the copy saved b
   assert.deepEqual(destinations, ["chrome-extension://viewer/src/viewer.html?url=file%3A%2F%2F%2FUsers%2Fexample%2FDesktop%2Fenhanced%2520%25231.pdf#page=2"]);
   assert.equal(elements.get("#enhance-save-notice").hidden, true);
   assert.equal(listeners.size, 0);
+});
+
+
+test("Pause and Resume preserve review progress and the pending enhancement response", async () => {
+  const { elements, messages, destinations } = await enhancerFixture(
+    async () => ({ ok: true, outputUrl: "file:///tmp/enhanced.pdf" }),
+    "1", undefined, undefined, {}, {
+      async onReviewReady(elements, handlers) {
+        const pause = elements.get("#enhance-pause");
+        const label = elements.get("#enhance-progress-label");
+        assert.equal(pause.hidden, false);
+        assert.equal(pause.textContent, "Pause");
+        handlers.get("enhance-pause")();
+        assert.equal(pause.textContent, "Resume");
+        assert.match(label.textContent, /^Pausing/);
+        await Promise.resolve();
+        assert.match(label.textContent, /^Paused/);
+        assert.equal(elements.get("#enhance-progress-bar").value, 50);
+        handlers.get("enhance-pause")();
+        await Promise.resolve();
+        assert.equal(pause.textContent, "Pause");
+        assert.match(label.textContent, /^Enhancing/);
+      },
+    },
+  );
+  assert.equal(messages[0].pauseControl, true);
+  assert.deepEqual(messages.filter(message => /enhance-pdf-(pause|resume)/.test(message.action)).map(message => message.action),
+    ["enhance-pdf-pause", "enhance-pdf-resume"]);
+  assert.equal(elements.get("#enhance-pause").hidden, true);
+  assert.equal(destinations.length, 1);
+});
+
+test("old native hosts do not display an unsupported pause control", async () => {
+  const { elements } = await enhancerFixture(async () => ({ ok: true, outputUrl: "file:///tmp/enhanced.pdf" }));
+  assert.equal(elements.get("#enhance-pause").hidden, true);
 });
