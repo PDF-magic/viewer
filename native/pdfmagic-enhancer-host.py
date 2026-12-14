@@ -25,10 +25,11 @@ import time
 from urllib.parse import unquote, urlparse
 from urllib.request import Request, urlopen
 
-PIPELINE_VERSION = 5
+PIPELINE_VERSION = 6
 OLLAMA_API = "http://127.0.0.1:11434/api"
 DEFAULT_EXTRACT_MODEL = "PaddlePaddle/PaddleOCR-VL-1.8"
-DEFAULT_REVIEW_MODEL = "sec-ocr-review:latest"
+DEFAULT_REVIEW_MODEL = "gemma4:26b"
+DEFAULT_ADVANCED_REVIEW_MODEL = "gemma4:31b"
 
 HOST_CONFIG = Path.home() / ".config" / "pdf-magic" / "enhancer-host.json"
 OLLAMA_HOST = "127.0.0.1:11434"
@@ -643,6 +644,7 @@ def ollama_models() -> dict[str, object]:
                           if isinstance(item.get("name"), str)}),
         "defaultExtractModel": DEFAULT_EXTRACT_MODEL,
         "defaultReviewModel": DEFAULT_REVIEW_MODEL,
+        "defaultAdvancedReviewModel": DEFAULT_ADVANCED_REVIEW_MODEL,
     }
 
 

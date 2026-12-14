@@ -30,6 +30,7 @@ const modelRefresh = document.querySelector("#enhancer-model-refresh");
 const modelDownload = document.querySelector("#enhancer-model-download");
 const modelName = document.querySelector("#enhancer-model-name");
 let reviewModels = [];
+let defaultAdvancedReviewModel = "";
 let extractionModels = [];
 let modelsBusy = false;
 let preferredModels = {};
@@ -480,7 +481,8 @@ function modelRequest(message, onProgress = () => {}) {
 function syncModelControls() {
   extractModel.disabled = reviewModel.disabled = modelRefresh.disabled = modelDownload.disabled = modelName.disabled = modelsBusy;
   if (performanceSelect) performanceSelect.disabled = modelsBusy;
-  modelStart.disabled = modelsBusy || !extractionModels.includes(extractModel.value) || !reviewModels.includes(reviewModel.value);
+  modelStart.disabled = modelsBusy || !extractionModels.includes(extractModel.value) || !reviewModels.includes(reviewModel.value)
+    || (defaultAdvancedReviewModel !== "" && !reviewModels.includes(defaultAdvancedReviewModel));
 }
 
 function fillModelSelect(select, models, wanted, localModel) {
@@ -504,16 +506,25 @@ async function refreshModels() {
       ? result.models.filter(name => typeof name === "string") : [];
     extractionModels = paddleModel ? [paddleModel, ...reviewModels.filter(name => name !== paddleModel)] : reviewModels;
     const wantedExtraction = previous.extractModel || preferredModels.extractModel;
+    defaultAdvancedReviewModel = typeof result.defaultAdvancedReviewModel === "string" ? result.defaultAdvancedReviewModel : "";
     const wantedReview = previous.reviewModel || preferredModels.reviewModel;
+    const legacyReviewers = ["sec-ocr-review:latest", "pdfmagic-reviewer:latest", "pdfmagic-reviewer-advanced:latest"];
+    const migrateReview = legacyReviewers.includes(wantedReview) && result.defaultReviewModel === "gemma4:26b";
     fillModelSelect(extractModel, extractionModels,
       extractionModels.includes(wantedExtraction) ? wantedExtraction : result.defaultExtractModel, paddleModel);
     fillModelSelect(reviewModel, reviewModels,
-      reviewModels.includes(wantedReview) ? wantedReview : result.defaultReviewModel);
+      !migrateReview && reviewModels.includes(wantedReview) ? wantedReview : result.defaultReviewModel);
     modelStatus.textContent = reviewModels.length
       ? `${reviewModels.length} installed Ollama model(s). Choose an image-capable review model.`
       : "No Ollama review models found. Download a model below.";
+    const missingReviewers = [result.defaultReviewModel, defaultAdvancedReviewModel]
+      .filter(name => typeof name === "string" && name.startsWith("gemma4:") && !reviewModels.includes(name));
+    if (missingReviewers.length) {
+      modelStatus.textContent = `Missing reviewer model(s): ${missingReviewers.join(", ")}. Run ./setup/ollama.sh in the Enhancer checkout, then refresh.`;
+    }
   } catch (error) {
     reviewModels = extractionModels = [];
+    defaultAdvancedReviewModel = "";
     fillModelSelect(extractModel, [], "");
     fillModelSelect(reviewModel, [], "");
     const message = error?.message || "Unable to detect Ollama models";

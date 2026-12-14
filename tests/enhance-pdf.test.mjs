@@ -56,8 +56,9 @@ async function enhancerFixture(sendNativeMessage, pageNumber = "1", data = new U
         Promise.resolve().then(async () => {
           try {
             if (message.action === "list-ollama-models") {
-              messageListener({ ok: true, models: ["sec-ocr-review:latest", "other:latest"],
-                defaultExtractModel: "PaddlePaddle/PaddleOCR-VL-1.8", defaultReviewModel: "sec-ocr-review:latest" });
+              messageListener({ ok: true, models: ["gemma4:26b", "gemma4:31b", "sec-ocr-review:latest", "other:latest"],
+                defaultExtractModel: "PaddlePaddle/PaddleOCR-VL-1.8", defaultReviewModel: "gemma4:26b",
+                defaultAdvancedReviewModel: "gemma4:31b" });
             } else if (message.action === "enhance-pdf-pause") {
               messageListener({ type: "enhancement-control", state: "paused" });
             } else if (message.action === "enhance-pdf-resume") {
@@ -134,7 +135,7 @@ test("Enhance appears at the bottom of the sections menu and uses the same actio
 
   const { elements, clickHandlers, destinations, messages } = await enhancerFixture(
     async () => ({ ok: true, outputUrl: "file:///tmp/enhanced.pdf" }),
-    undefined, undefined, undefined, undefined, { savedModels: { extractModel: "removed-ocr:latest" } },
+    undefined, undefined, undefined, undefined, { savedModels: { extractModel: "removed-ocr:latest", reviewModel: "sec-ocr-review:latest" } },
   );
   elements.get("#section-popover").hidden = false;
   await clickHandlers.get("section-enhance-pdf")();
@@ -144,7 +145,8 @@ test("Enhance appears at the bottom of the sections menu and uses the same actio
   assert.equal(elements.get("#enhancer-extract-model").value, "PaddlePaddle/PaddleOCR-VL-1.8");
   assert.ok(elements.get("#enhancer-extract-model").options.some(option => option.text === "PaddleOCR-VL 1.8"));
   assert.ok(elements.get("#enhancer-review-model").options.every(option => option.value !== "PaddlePaddle/PaddleOCR-VL-1.8"));
-  assert.equal(elements.get("#enhancer-review-model").value, "sec-ocr-review:latest");
+  assert.equal(elements.get("#enhancer-review-model").value, "gemma4:26b");
+  assert.ok(elements.get("#enhancer-review-model").options.some(option => option.value === "gemma4:31b"));
   assert.equal(elements.get("#enhancer-performance").value, "background");
   elements.get("#enhancer-performance").value = "balanced";
   elements.get("#enhancer-review-model").value = "other:latest";

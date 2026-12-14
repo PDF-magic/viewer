@@ -344,6 +344,8 @@ raise SystemExit(host.main())
             result = host.ollama_models()
         self.assertEqual(result["models"], ["other:7b", "vision:latest"])
         self.assertEqual(result["defaultExtractModel"], "PaddlePaddle/PaddleOCR-VL-1.8")
+        self.assertEqual(result["defaultReviewModel"], "gemma4:26b")
+        self.assertEqual(result["defaultAdvancedReviewModel"], "gemma4:31b")
         request.assert_called_once_with("http://127.0.0.1:11434/api/tags", timeout=8)
         stream = BytesIO(b'{"status":"downloading","completed":1,"total":2}\n{"status":"success"}\n')
         with patch.object(host, "urlopen", return_value=stream) as request, patch.object(host, "send_message") as send:
