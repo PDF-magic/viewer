@@ -25,9 +25,9 @@ import time
 from urllib.parse import unquote, urlparse
 from urllib.request import Request, urlopen
 
-PIPELINE_VERSION = 4
+PIPELINE_VERSION = 5
 OLLAMA_API = "http://127.0.0.1:11434/api"
-DEFAULT_EXTRACT_MODEL = "deepseek-ocr:latest"
+DEFAULT_EXTRACT_MODEL = "PaddlePaddle/PaddleOCR-VL-1.8"
 DEFAULT_REVIEW_MODEL = "sec-ocr-review:latest"
 
 HOST_CONFIG = Path.home() / ".config" / "pdf-magic" / "enhancer-host.json"
@@ -505,7 +505,7 @@ def stamp_source_url(output_path: Path, reference_url: str) -> None:
 
 
 def progress_from_log(line: str) -> dict[str, object] | None:
-    marker = re.search(r"PDF_MAGIC_PROGRESS (ocr|review|finalizing)(?: (\d+))?", line)
+    marker = re.search(r"PDF_MAGIC_PROGRESS (paddleocr|ocr|review|finalizing)(?: (\d+))?", line)
     if marker:
         event = {"type": "progress", "stage": marker[1]}
         if marker[1] == "review" and marker[2]:
@@ -678,6 +678,8 @@ def enhancement_options(mode: str, extract_model: str | None = None,
     # Existing text may itself be faulty OCR. Re-read every page and
     # require image-based AI review before calling it enhanced.
     options = ["--force-ocr", "--ai-review"]
+    if extract_model is None:
+        extract_model = DEFAULT_EXTRACT_MODEL
     for flag, name in (("--extract-model", extract_model), ("--review-model", review_model)):
         if name is not None:
             options.extend([flag, model_name(name)])
