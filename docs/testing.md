@@ -18,6 +18,8 @@ Every pull request and push to main runs distinct GitHub Actions checks:
 | Native host (Linux and macOS) | Python native messaging/installer tests, including concurrency and locking suite |
 | Packaging | Build output, PDF worker/assets, bundled stream support, manifest resources and extension artifact |
 
+JavaScript tests live in feature directories under `tests/`, shared fixtures remain in `tests/fixtures/`, and Python native-host tests live in `tests/native/`. Use hyphens rather than underscores in filenames; native tests follow the `*.test.py` convention.
+
 All *.test.mjs files must be owned by **exactly one** suite, enforced by the runner. Add each new test file explicitly to its corresponding feature in scripts/test-suites.mjs; otherwise quality and feature checks fail rather than silently skipping it.
 
 ~~~sh
@@ -27,8 +29,9 @@ npm run check:suites            # show counts and validate suite ownership
 npm run test:feature -- search  # run just one feature's tests
 npm run check:syntax            # verify JavaScript syntax across project
 npm run build && npm run check  # validate unpacked build, manifest and resources
-python3 -m unittest discover -s tests -p 'test_*.py' -v
-python3 tests/native-enhancer.test.py -v
+for test in tests/native/*.test.py; do
+  python3 "$test" -v || break
+done
 ~~~
 
 CI currently tests functions, PDF fixtures, source/packaging contracts and native host subprocesses. It does **not** yet run real Chrome/Brave extension UI end-to-end tests. Manual checks remain necessary for Chrome PDF MIME interception, actual browser rendering, theme color interactions and operating-system permissions.

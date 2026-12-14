@@ -66,4 +66,4 @@ const xref = Buffer.byteLength(pdf);
 pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
 pdf += offsets.map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`).join("");
 pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-await writeFile(new URL("../tests/fixtures/footnote-columns-and-pages.pdf", import.meta.url), pdf);
+await writeFile(new URL("../tests/fixtures/footnotes/columns-and-pages.pdf", import.meta.url), pdf);

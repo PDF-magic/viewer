@@ -1,0 +1,86 @@
+@import url("../loading/screen.css");
+
+.annotation-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+
+.annotation-layer section {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+
+.annotation-layer .linkAnnotation {
+  pointer-events: auto;
+  /* PDF.js adds inline borders for LaTeX/hyperref links. Keep the hit areas
+     without drawing boxes around citations and footnote markers. */
+  border: 0 !important;
+}
+
+.annotation-layer .linkAnnotation > a {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+/* Buttons for printed contents entries with no native PDF link annotation. */
+.printed-contents-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.printed-contents-link {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.printed-contents-link:hover {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+.printed-contents-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Inferred text references can be disabled without affecting native PDF links. */
+.clickable-reference-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.clickable-reference-link {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.clickable-reference-link:hover {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+}
+.clickable-reference-link:focus-visible {
+  outline: 2px solid var(--accent);
+}
+html.clickable-references-disabled .clickable-reference-layer { display: none !important; }
+@media print { .clickable-reference-layer { display: none !important; } }

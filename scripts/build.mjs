@@ -30,8 +30,8 @@ await Promise.all([
   build({
     entryPoints: [
       "src/viewer/viewer.js",
-      "src/viewer/navigation/footnote-jump.js",
-      "src/viewer/navigation/minimap.js",
+      "src/viewer/navigation/footnotes/jump.js",
+      "src/viewer/navigation/minimap/index.js",
     ],
     bundle: true,
     splitting: true,
@@ -44,11 +44,11 @@ await Promise.all([
     sourcemap: false,
   }),
   build({
-    entryPoints: ["src/viewer/sharing/qr-file-url.js"],
+    entryPoints: ["src/viewer/sharing/qr/index.js"],
     bundle: true,
     format: "esm",
     target: "chrome130",
-    outfile: `${outdir}/viewer/sharing/qr-file-url.js`,
+    outfile: `${outdir}/viewer/sharing/qr/index.js`,
     minify: false,
     sourcemap: false,
   }),

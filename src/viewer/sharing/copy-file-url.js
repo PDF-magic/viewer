@@ -1,4 +1,4 @@
-import { resolveDocumentReferenceUrl } from "../document-reference-url.js";
+import { resolveDocumentReferenceUrl } from "../document/reference-url.js";
 
 const copyFileUrlButton = document.querySelector("#copy-file-url");
 const defaultTitle = copyFileUrlButton.title;

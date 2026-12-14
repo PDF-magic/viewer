@@ -6,19 +6,19 @@
     <title>PDF Viewer</title>
     <link rel="icon" type="image/png" href="assets/luna-mark.png" />
     <link rel="stylesheet" href="viewer/viewer.css" />
-    <link rel="stylesheet" href="viewer/selection/text-selection.css" />
-    <link rel="stylesheet" href="viewer/selection/selection-notes.css" />
-    <link rel="stylesheet" href="viewer/selection/reading-return-cue.css" />
-    <link rel="stylesheet" href="viewer/search/search-highlight-cues.css" />
+    <link rel="stylesheet" href="viewer/selection/index.css" />
+    <link rel="stylesheet" href="viewer/selection/notes/index.css" />
+    <link rel="stylesheet" href="viewer/selection/reading-return/index.css" />
+    <link rel="stylesheet" href="viewer/search/highlight/cues.css" />
     <link rel="stylesheet" href="viewer/navigation/toolbar-layout.css" />
-    <link rel="stylesheet" href="viewer/navigation/minimap.css" />
-    <link rel="stylesheet" href="viewer/navigation/page-tabs.css" />
-    <link rel="stylesheet" href="viewer/theme/image-color-toggle.css" />
-    <link rel="stylesheet" href="viewer/sharing/qr-file-url.css" />
-    <link rel="stylesheet" href="viewer/annotation-layer.css" />
-    <link rel="stylesheet" href="viewer/images/image-gallery.css" />
-    <link rel="stylesheet" href="viewer/navigation/section-cross-reference-panel.css" />
-    <link rel="stylesheet" href="viewer/navigation/footnote-cross-reference-panel.css" />
+    <link rel="stylesheet" href="viewer/navigation/minimap/index.css" />
+    <link rel="stylesheet" href="viewer/navigation/tabs/index.css" />
+    <link rel="stylesheet" href="viewer/theme/image-color/index.css" />
+    <link rel="stylesheet" href="viewer/sharing/qr/index.css" />
+    <link rel="stylesheet" href="viewer/rendering/annotation-layer.css" />
+    <link rel="stylesheet" href="viewer/images/gallery/index.css" />
+    <link rel="stylesheet" href="viewer/navigation/sections/panel.css" />
+    <link rel="stylesheet" href="viewer/navigation/footnotes/cross-reference-panel.css" />
   </head>
   <body>
     <header class="toolbar" aria-label="PDF controls">
@@ -426,31 +426,31 @@
     </dialog>
 
     <script src="viewer/navigation/toolbar-layout.js"></script>
-    <script src="viewer/network-fallback.js"></script>
-    <script type="module" src="viewer/loading-image-setting.js"></script>
-    <script src="viewer/clipboard-fallback.js"></script>
-    <script type="module" src="viewer/theme/image-color-toggle.js"></script>
-    <script type="module" src="viewer/document-identity.js"></script>
-    <script type="module" src="viewer/enhance-pdf.js"></script>
+    <script src="viewer/document/network-fallback.js"></script>
+    <script type="module" src="viewer/loading/image-setting.js"></script>
+    <script src="viewer/selection/clipboard-fallback.js"></script>
+    <script type="module" src="viewer/theme/image-color/index.js"></script>
+    <script type="module" src="viewer/document/identity.js"></script>
+    <script type="module" src="viewer/enhancement/enhance.js"></script>
     <script type="module" src="viewer/viewer.js"></script>
-    <script type="module" src="viewer/images/image-gallery.js"></script>
+    <script type="module" src="viewer/images/gallery/index.js"></script>
     <script type="module" src="viewer/navigation/rapid-page-navigation.js"></script>
-    <script type="module" src="viewer/selection/text-selection.js"></script>
-    <script type="module" src="viewer/selection/selection-notes.js"></script>
-    <script type="module" src="viewer/selection/reading-return-cue.js"></script>
-    <script type="module" src="viewer/search/search-highlight-cues.js"></script>
-    <script type="module" src="viewer/navigation/minimap.js"></script>
-    <script type="module" src="viewer/navigation/page-tabs.js"></script>
-    <script type="module" src="viewer/navigation/printed-page-jump.js"></script>
+    <script type="module" src="viewer/selection/index.js"></script>
+    <script type="module" src="viewer/selection/notes/index.js"></script>
+    <script type="module" src="viewer/selection/reading-return/index.js"></script>
+    <script type="module" src="viewer/search/highlight/cues.js"></script>
+    <script type="module" src="viewer/navigation/minimap/index.js"></script>
+    <script type="module" src="viewer/navigation/tabs/index.js"></script>
+    <script type="module" src="viewer/navigation/printed/page-jump.js"></script>
     <script type="module" src="viewer/navigation/page-number-input.js"></script>
     <script type="module" src="viewer/navigation/document-scrubber.js"></script>
-    <script type="module" src="viewer/navigation/footnote-jump.js"></script>
-    <script type="module" src="viewer/navigation/section-cross-reference-panel.js"></script>
-    <script type="module" src="viewer/navigation/footnote-cross-reference-panel.js"></script>
+    <script type="module" src="viewer/navigation/footnotes/jump.js"></script>
+    <script type="module" src="viewer/navigation/sections/panel.js"></script>
+    <script type="module" src="viewer/navigation/footnotes/cross-reference-panel.js"></script>
     <script type="module" src="viewer/sharing/copy-file-url.js"></script>
     <script type="module" src="viewer/sharing/summarize-with-chatgpt.js"></script>
-    <script type="module" src="viewer/sharing/qr-file-url.js"></script>
-    <script type="module" src="viewer/viewer-settings.js"></script>
-    <script type="module" src="viewer/close-tab-shortcut.js"></script>
+    <script type="module" src="viewer/sharing/qr/index.js"></script>
+    <script type="module" src="viewer/settings/controls.js"></script>
+    <script type="module" src="viewer/navigation/close-tab-shortcut.js"></script>
   </body>
 </html>
