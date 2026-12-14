@@ -35,12 +35,18 @@ test("split-width minimap controls reserve space above the host corner overlay",
   );
   assert.match(
     minimapStyles,
-    /\.minimap-shell\s*\{[\s\S]*?inset:\s*52px 0 calc\(var\(--document-scrubber-height, 0px\) \+ var\(--split-view-bottom-clearance\)\) auto;/,
+    /\.minimap-shell\s*\{[\s\S]*?inset:\s*var\(--native-scrollbar-top\) 0 calc\(var\(--document-scrubber-height, 0px\) \+ var\(--split-view-bottom-clearance\)\) auto;/,
   );
   assert.match(
     minimapStyles,
     /\.minimap-collapsed \.minimap-shell\s*\{[\s\S]*?top:\s*auto;/,
   );
+});
+
+test("minimap shell follows both toolbar heights without offsetting its contents", () => {
+  assert.match(minimapStyles, /:root\s*\{[^}]*--native-scrollbar-top:\s*52px;/);
+  assert.match(minimapStyles, /:root\.toolbar-two-rows\s*\{[^}]*--native-scrollbar-top:\s*100px;/);
+  assert.doesNotMatch(toolbarStyles, /body\s+\.minimap\s*\{[^}]*top:/);
 });
 
 test("footnote scrubber leaves split-view host controls unobstructed", () => {

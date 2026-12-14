@@ -402,10 +402,9 @@ function fitWidthBase() {
   if (document.querySelector("#viewer")?.dataset.pageLayout === "two-up") {
     return viewportPageWidth();
   }
-  return Math.max(
-    160,
-    Math.min(DEFAULT_MAX_PAGE_WIDTH, window.innerWidth - PAGE_HORIZONTAL_GUTTER),
-  );
+  // Use the same available document width for custom zoom and fit-width.
+  // Zooming above 100% can still overflow horizontally on purpose.
+  return Math.min(DEFAULT_MAX_PAGE_WIDTH, viewportPageWidth());
 }
 
 function viewportPageWidth() {

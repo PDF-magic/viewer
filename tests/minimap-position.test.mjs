@@ -86,6 +86,44 @@ test('collapsed minimap fit-width accounts for the browser scrollbar and outline
   );
 });
 
+test('100% custom zoom reserves the visible minimap width across split-view breakpoints', () => {
+  const viewportWidth = settings.match(/function viewportPageWidth\(\) \{[\s\S]*?\n\}/)[0];
+  const fitWidthBase = settings.match(/function fitWidthBase\(\) \{[\s\S]*?\n\}/)[0];
+  const classes = new Set();
+  const pageViewer = { dataset: { pageLayout: 'single' } };
+  const context = vm.createContext({
+    PAGE_HORIZONTAL_GUTTER: 32,
+    DEFAULT_MAX_PAGE_WIDTH: 1100,
+    window: { innerWidth: 901 },
+    document: {
+      documentElement: {
+        get clientWidth() { return context.window.innerWidth; },
+        classList: { contains: value => classes.has(value) },
+      },
+      querySelector(selector) {
+        if (selector === '#viewer') return pageViewer;
+        if (selector === '#minimap-shell') {
+          return { getBoundingClientRect: () => ({ width: context.window.innerWidth > 700 ? 96 : 0 }) };
+        }
+        return null;
+      },
+    },
+  });
+  vm.runInContext(`${viewportWidth}\n${fitWidthBase}`, context);
+  for (const width of [1201, 1200, 901, 900, 721, 720, 701, 700, 699]) {
+    context.window.innerWidth = width;
+    const expected = Math.min(1100, width - (width > 700 ? 113 : 32));
+    assert.equal(context.fitWidthBase(), expected, `viewport width ${width}`);
+    assert.equal(context.fitWidthBase(), Math.min(1100, context.viewportPageWidth()));
+  }
+  context.window.innerWidth = 900;
+  classes.add('minimap-collapsed');
+  assert.equal(context.fitWidthBase(), 898);
+  classes.delete('minimap-collapsed');
+  classes.add('minimap-disabled');
+  assert.equal(context.fitWidthBase(), 868);
+});
+
 test('zoom refresh renders without rotation or page recentering', () => {
   const refresh = viewer.match(/async function refreshPageRendering\(\) \{[\s\S]*?\n\}/)[0];
   const force = settings.match(/function forceViewerRerender\(\) \{[\s\S]*?\n\}/)[0];
