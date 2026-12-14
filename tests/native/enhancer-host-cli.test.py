@@ -45,11 +45,14 @@ class EnhancerCliTest(unittest.TestCase):
                     "https://example.org/document.pdf",
                     uploaded_path=input_file,
                     enhancement_mode="light",
+                    review_model="gemma4:26b",
+                    advanced_review_model="custom:latest",
                 )
             self.assertEqual(result, output_file)
             self.assertEqual(calls, [[
                 "/bin/bash", str(executable), str(input_file), str(output_file), "--force-ocr", "--ai-review",
-                "--extract-model", "PaddlePaddle/PaddleOCR-VL-1.8"
+                "--extract-model", "PaddlePaddle/PaddleOCR-VL-1.8",
+                "--review-model", "gemma4:26b", "--advanced-review-model", "custom:latest",
             ]])
             stamp.assert_called_once_with(output_file, "https://example.org/document.pdf")
 

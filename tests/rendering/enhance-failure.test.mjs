@@ -20,7 +20,7 @@ function fixture(responseForAction) {
     "enhance-error-message", "enhance-install-ollama", "enhance-copy-error", "enhance-dismiss-error",
     "enhance-save-notice", "enhance-save-message", "enhance-save-copy",
     "enhancer-model-popover", "enhancer-model-form", "enhancer-extract-model",
-    "enhancer-review-model", "enhancer-model-status", "enhancer-model-start",
+    "enhancer-review-model", "enhancer-advanced-review-model", "enhancer-review-routing-help", "enhancer-model-status", "enhancer-model-start",
     "enhancer-model-refresh", "enhancer-model-download", "enhancer-model-name",
     "enhancer-model-close",
   ];

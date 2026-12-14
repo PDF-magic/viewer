@@ -22,6 +22,8 @@ const modelPopover = document.querySelector("#enhancer-model-popover");
 const modelForm = document.querySelector("#enhancer-model-form");
 const extractModel = document.querySelector("#enhancer-extract-model");
 const reviewModel = document.querySelector("#enhancer-review-model");
+const advancedReviewModel = document.querySelector("#enhancer-advanced-review-model");
+const reviewRoutingHelp = document.querySelector("#enhancer-review-routing-help");
 const performanceSelect = document.querySelector("#enhancer-performance");
 const performanceProfiles = ["background", "balanced", "maximum"];
 const modelStatus = document.querySelector("#enhancer-model-status");
@@ -30,7 +32,6 @@ const modelRefresh = document.querySelector("#enhancer-model-refresh");
 const modelDownload = document.querySelector("#enhancer-model-download");
 const modelName = document.querySelector("#enhancer-model-name");
 let reviewModels = [];
-let defaultAdvancedReviewModel = "";
 let extractionModels = [];
 let modelsBusy = false;
 let preferredModels = {};
@@ -479,10 +480,14 @@ function modelRequest(message, onProgress = () => {}) {
 }
 
 function syncModelControls() {
-  extractModel.disabled = reviewModel.disabled = modelRefresh.disabled = modelDownload.disabled = modelName.disabled = modelsBusy;
+  extractModel.disabled = reviewModel.disabled = advancedReviewModel.disabled = modelRefresh.disabled = modelDownload.disabled = modelName.disabled = modelsBusy;
   if (performanceSelect) performanceSelect.disabled = modelsBusy;
-  modelStart.disabled = modelsBusy || !extractionModels.includes(extractModel.value) || !reviewModels.includes(reviewModel.value)
-    || (defaultAdvancedReviewModel !== "" && !reviewModels.includes(defaultAdvancedReviewModel));
+  const sameReviewer = reviewModel.value !== "" && reviewModel.value === advancedReviewModel.value;
+  reviewRoutingHelp.textContent = sameReviewer
+    ? "Choose different standard and advanced reviewers."
+    : "Difficult or uncertain pages use the advanced model. Choose two different image-capable reviewers.";
+  modelStart.disabled = modelsBusy || !extractionModels.includes(extractModel.value)
+    || !reviewModels.includes(reviewModel.value) || !reviewModels.includes(advancedReviewModel.value) || sameReviewer;
 }
 
 function fillModelSelect(select, models, wanted, localModel) {
@@ -494,7 +499,7 @@ function fillModelSelect(select, models, wanted, localModel) {
 
 async function refreshModels() {
   if (modelsBusy) return;
-  const previous = { extractModel: extractModel.value, reviewModel: reviewModel.value };
+  const previous = { extractModel: extractModel.value, reviewModel: reviewModel.value, advancedReviewModel: advancedReviewModel.value };
   modelsBusy = true;
   syncModelControls();
   modelStatus.textContent = "Detecting installed Ollama models…";
@@ -506,27 +511,32 @@ async function refreshModels() {
       ? result.models.filter(name => typeof name === "string") : [];
     extractionModels = paddleModel ? [paddleModel, ...reviewModels.filter(name => name !== paddleModel)] : reviewModels;
     const wantedExtraction = previous.extractModel || preferredModels.extractModel;
-    defaultAdvancedReviewModel = typeof result.defaultAdvancedReviewModel === "string" ? result.defaultAdvancedReviewModel : "";
+    const defaultAdvancedReviewModel = result.defaultAdvancedReviewModel || "gemma4:31b";
     const wantedReview = previous.reviewModel || preferredModels.reviewModel;
+    const wantedAdvanced = previous.advancedReviewModel || preferredModels.advancedReviewModel;
     const legacyReviewers = ["sec-ocr-review:latest", "pdfmagic-reviewer:latest", "pdfmagic-reviewer-advanced:latest"];
     const migrateReview = legacyReviewers.includes(wantedReview) && result.defaultReviewModel === "gemma4:26b";
     fillModelSelect(extractModel, extractionModels,
       extractionModels.includes(wantedExtraction) ? wantedExtraction : result.defaultExtractModel, paddleModel);
     fillModelSelect(reviewModel, reviewModels,
       !migrateReview && reviewModels.includes(wantedReview) ? wantedReview : result.defaultReviewModel);
+    fillModelSelect(advancedReviewModel, reviewModels,
+      reviewModels.includes(wantedAdvanced) && !legacyReviewers.includes(wantedAdvanced) ? wantedAdvanced : defaultAdvancedReviewModel);
     modelStatus.textContent = reviewModels.length
-      ? `${reviewModels.length} installed Ollama model(s). Choose an image-capable review model.`
+      ? `${reviewModels.length} installed Ollama model(s). Choose image-capable review models.`
       : "No Ollama review models found. Download a model below.";
-    const missingReviewers = [result.defaultReviewModel, defaultAdvancedReviewModel]
-      .filter(name => typeof name === "string" && name.startsWith("gemma4:") && !reviewModels.includes(name));
+    const missingReviewers = [
+      !reviewModel.value ? result.defaultReviewModel : null,
+      !advancedReviewModel.value ? defaultAdvancedReviewModel : null,
+    ].filter(name => typeof name === "string" && name.startsWith("gemma4:") && !reviewModels.includes(name));
     if (missingReviewers.length) {
       modelStatus.textContent = `Missing reviewer model(s): ${missingReviewers.join(", ")}. Run ./setup/ollama.sh in the Enhancer checkout, then refresh.`;
     }
   } catch (error) {
     reviewModels = extractionModels = [];
-    defaultAdvancedReviewModel = "";
     fillModelSelect(extractModel, [], "");
     fillModelSelect(reviewModel, [], "");
+    fillModelSelect(advancedReviewModel, [], "");
     const message = error?.message || "Unable to detect Ollama models";
     modelStatus.textContent = `${message}. Make sure Ollama is running, then refresh.`;
     if (message.startsWith("Install Ollama from ")) {
@@ -565,6 +575,7 @@ async function openEnhancementOptions(anchor) {
 modelRefresh.addEventListener("click", refreshModels);
 extractModel.addEventListener("change", syncModelControls);
 reviewModel.addEventListener("change", syncModelControls);
+advancedReviewModel.addEventListener("change", syncModelControls);
 modelName.addEventListener("keydown", event => {
   if (event.key === "Enter") {
     event.preventDefault();
@@ -595,10 +606,12 @@ modelDownload.addEventListener("click", async () => {
 });
 modelForm.addEventListener("submit", async event => {
   event.preventDefault();
+  syncModelControls();
   if (modelStart.disabled || modelsBusy) return;
   const models = {
     extractModel: extractModel.value,
     reviewModel: reviewModel.value,
+    advancedReviewModel: advancedReviewModel.value,
     performanceProfile: performanceProfiles.includes(performanceSelect?.value) ? performanceSelect.value : "background",
   };
   modelPopover.hidePopover();

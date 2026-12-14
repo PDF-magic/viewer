@@ -666,7 +666,8 @@ def pull_ollama_model(name: str) -> None:
 
 def selected_models(message: dict[str, object]) -> dict[str, str]:
     options = {key: model_name(message[field])
-               for field, key in (("extractModel", "extract_model"), ("reviewModel", "review_model"))
+               for field, key in (("extractModel", "extract_model"), ("reviewModel", "review_model"),
+                                  ("advancedReviewModel", "advanced_review_model"))
                if field in message}
     if "performanceProfile" in message:
         options["performance"] = performance_profile(message["performanceProfile"])
@@ -674,7 +675,8 @@ def selected_models(message: dict[str, object]) -> dict[str, str]:
 
 
 def enhancement_options(mode: str, extract_model: str | None = None,
-                        review_model: str | None = None) -> list[str]:
+                        review_model: str | None = None,
+                        advanced_review_model: str | None = None) -> list[str]:
     if mode not in {"light", "deep"}:
         raise ValueError(f"unsupported enhancement mode: {mode}")
     # Existing text may itself be faulty OCR. Re-read every page and
@@ -682,7 +684,10 @@ def enhancement_options(mode: str, extract_model: str | None = None,
     options = ["--force-ocr", "--ai-review"]
     if extract_model is None:
         extract_model = DEFAULT_EXTRACT_MODEL
-    for flag, name in (("--extract-model", extract_model), ("--review-model", review_model)):
+    if advanced_review_model is not None and advanced_review_model == (review_model or DEFAULT_REVIEW_MODEL):
+        raise ValueError("Choose different standard and advanced reviewers")
+    for flag, name in (("--extract-model", extract_model), ("--review-model", review_model),
+                       ("--advanced-review-model", advanced_review_model)):
         if name is not None:
             options.extend([flag, model_name(name)])
     return options
@@ -698,6 +703,7 @@ def enhance_pdf(
     review_model: str | None = None,
     performance: str = "background",
     pause_control: bool = False,
+    advanced_review_model: str | None = None,
 ) -> Path:
     performance = performance_profile(performance)
     enhancer = enhancer_script()
@@ -725,7 +731,7 @@ def enhance_pdf(
                 pass
             else:
                 output_directory = source_directory
-        options = enhancement_options(enhancement_mode, extract_model, review_model)
+        options = enhancement_options(enhancement_mode, extract_model, review_model, advanced_review_model)
         jobs = web_output_directory / ".jobs"
         input_hash = document_hash(input_path)
         cache_key = json.dumps(options[2:]) if len(options) > 2 else ""
