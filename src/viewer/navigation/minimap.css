@@ -185,7 +185,7 @@ html.minimap-disabled body::-webkit-scrollbar-thumb {
 .minimap-shell {
   --minimap-accent: var(--accent, #43af49);
   position: fixed;
-  inset: 52px 0 calc(var(--document-scrubber-height, 0px) + var(--split-view-bottom-clearance)) auto;
+  inset: var(--native-scrollbar-top) 0 calc(var(--document-scrubber-height, 0px) + var(--split-view-bottom-clearance)) auto;
   z-index: 9;
   display: flex;
   width: 96px;

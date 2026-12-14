@@ -221,10 +221,6 @@
     left: auto;
   }
 
-  body .minimap {
-    top: 100px;
-  }
-
   .viewer {
     padding-top: calc(100px + var(--page-top-gap));
   }
