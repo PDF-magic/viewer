@@ -29,8 +29,9 @@ const modelStart = document.querySelector("#enhancer-model-start");
 const modelRefresh = document.querySelector("#enhancer-model-refresh");
 const modelDownload = document.querySelector("#enhancer-model-download");
 const modelName = document.querySelector("#enhancer-model-name");
-let installedModels = [];
+let reviewModels = [];
 let defaultAdvancedReviewModel = "";
+let extractionModels = [];
 let modelsBusy = false;
 let preferredModels = {};
 const sectionNav = document.querySelector("#section-nav");
@@ -137,6 +138,7 @@ function updateEnhancementProgress(stage, completed, total) {
     queued: "Waiting for another PDF enhancement…",
     upload: "Sending PDF for enhancement…",
     ollama: "Starting Ollama for text review…",
+    paddleocr: "Preparing PaddleOCR-VL 1.8…",
     ocr: "Checking text and structure…",
     review: "Enhancing…",
     finalizing: "Building sections and saving PDF…",
@@ -271,6 +273,7 @@ function showEnhancementFailure(message) {
     queued: "Waiting for the enhancer",
     upload: "Sending PDF bytes",
     ollama: "Starting Ollama",
+    paddleocr: "Preparing PaddleOCR-VL 1.8",
     ocr: "Running OCR",
     review: "Reviewing text",
     finalizing: "Saving the enhanced PDF",
@@ -478,14 +481,15 @@ function modelRequest(message, onProgress = () => {}) {
 function syncModelControls() {
   extractModel.disabled = reviewModel.disabled = modelRefresh.disabled = modelDownload.disabled = modelName.disabled = modelsBusy;
   if (performanceSelect) performanceSelect.disabled = modelsBusy;
-  modelStart.disabled = modelsBusy || !installedModels.includes(extractModel.value) || !installedModels.includes(reviewModel.value)
-    || (defaultAdvancedReviewModel !== "" && !installedModels.includes(defaultAdvancedReviewModel));
+  modelStart.disabled = modelsBusy || !extractionModels.includes(extractModel.value) || !reviewModels.includes(reviewModel.value)
+    || (defaultAdvancedReviewModel !== "" && !reviewModels.includes(defaultAdvancedReviewModel));
 }
 
-function fillModelSelect(select, wanted) {
-  const placeholder = installedModels.includes(wanted) ? "Choose a model" : (wanted ? `Not installed: ${wanted}` : "Choose a model");
-  select.replaceChildren(new Option(placeholder, ""), ...installedModels.map(name => new Option(name, name)));
-  select.value = installedModels.includes(wanted) ? wanted : "";
+function fillModelSelect(select, models, wanted, localModel) {
+  const placeholder = wanted && !models.includes(wanted) ? `Not installed: ${wanted}` : "Choose a model";
+  select.replaceChildren(new Option(placeholder, ""), ...models.map(name =>
+    new Option(name === localModel ? "PaddleOCR-VL 1.8" : name, name)));
+  select.value = models.includes(wanted) ? wanted : "";
 }
 
 async function refreshModels() {
@@ -496,26 +500,33 @@ async function refreshModels() {
   modelStatus.textContent = "Detecting installed Ollama models…";
   try {
     const result = await modelRequest({ action: "list-ollama-models" });
-    installedModels = Array.isArray(result.models) ? result.models.filter(name => typeof name === "string") : [];
-    fillModelSelect(extractModel, previous.extractModel || preferredModels.extractModel || result.defaultExtractModel);
+    const paddleModel = result.defaultExtractModel === "PaddlePaddle/PaddleOCR-VL-1.8"
+      ? result.defaultExtractModel : null;
+    reviewModels = Array.isArray(result.models)
+      ? result.models.filter(name => typeof name === "string") : [];
+    extractionModels = paddleModel ? [paddleModel, ...reviewModels.filter(name => name !== paddleModel)] : reviewModels;
+    const wantedExtraction = previous.extractModel || preferredModels.extractModel;
     defaultAdvancedReviewModel = typeof result.defaultAdvancedReviewModel === "string" ? result.defaultAdvancedReviewModel : "";
-    const wantedReview = previous.reviewModel || preferredModels.reviewModel || result.defaultReviewModel;
+    const wantedReview = previous.reviewModel || preferredModels.reviewModel;
     const legacyReviewers = ["sec-ocr-review:latest", "pdfmagic-reviewer:latest", "pdfmagic-reviewer-advanced:latest"];
-    fillModelSelect(reviewModel, legacyReviewers.includes(wantedReview) && result.defaultReviewModel === "gemma4:26b"
-      ? result.defaultReviewModel : wantedReview);
-    modelStatus.textContent = installedModels.length
-      ? `${installedModels.length} installed model(s). Choose image-capable models for OCR.`
-      : "No Ollama models found. Download a model below.";
+    const migrateReview = legacyReviewers.includes(wantedReview) && result.defaultReviewModel === "gemma4:26b";
+    fillModelSelect(extractModel, extractionModels,
+      extractionModels.includes(wantedExtraction) ? wantedExtraction : result.defaultExtractModel, paddleModel);
+    fillModelSelect(reviewModel, reviewModels,
+      !migrateReview && reviewModels.includes(wantedReview) ? wantedReview : result.defaultReviewModel);
+    modelStatus.textContent = reviewModels.length
+      ? `${reviewModels.length} installed Ollama model(s). Choose an image-capable review model.`
+      : "No Ollama review models found. Download a model below.";
     const missingReviewers = [result.defaultReviewModel, defaultAdvancedReviewModel]
-      .filter(name => typeof name === "string" && name.startsWith("gemma4:") && !installedModels.includes(name));
+      .filter(name => typeof name === "string" && name.startsWith("gemma4:") && !reviewModels.includes(name));
     if (missingReviewers.length) {
       modelStatus.textContent = `Missing reviewer model(s): ${missingReviewers.join(", ")}. Run ./setup/ollama.sh in the Enhancer checkout, then refresh.`;
     }
   } catch (error) {
-    installedModels = [];
+    reviewModels = extractionModels = [];
     defaultAdvancedReviewModel = "";
-    fillModelSelect(extractModel, "");
-    fillModelSelect(reviewModel, "");
+    fillModelSelect(extractModel, [], "");
+    fillModelSelect(reviewModel, [], "");
     const message = error?.message || "Unable to detect Ollama models";
     modelStatus.textContent = `${message}. Make sure Ollama is running, then refresh.`;
     if (message.startsWith("Install Ollama from ")) {

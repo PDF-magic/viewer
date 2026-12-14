@@ -56,8 +56,8 @@ async function enhancerFixture(sendNativeMessage, pageNumber = "1", data = new U
         Promise.resolve().then(async () => {
           try {
             if (message.action === "list-ollama-models") {
-              messageListener({ ok: true, models: ["deepseek-ocr:latest", "gemma4:26b", "gemma4:31b", "other:latest"],
-                defaultExtractModel: "deepseek-ocr:latest", defaultReviewModel: "gemma4:26b",
+              messageListener({ ok: true, models: ["gemma4:26b", "gemma4:31b", "sec-ocr-review:latest", "other:latest"],
+                defaultExtractModel: "PaddlePaddle/PaddleOCR-VL-1.8", defaultReviewModel: "gemma4:26b",
                 defaultAdvancedReviewModel: "gemma4:31b" });
             } else if (message.action === "enhance-pdf-pause") {
               messageListener({ type: "enhancement-control", state: "paused" });
@@ -118,7 +118,7 @@ async function enhancerFixture(sendNativeMessage, pageNumber = "1", data = new U
     resolvePdfSource: async () => ({ originalUrl: new URL(sourceUrl) }),
     resolveDocumentReferenceUrl: async () => "https://example.com/source.pdf",
     chrome: {
-      storage: { local: { get: async () => ({}), set: async () => {} } },
+      storage: { local: { get: async () => ({ "pdfmagic-enhancer-models": setupOptions.savedModels }), set: async () => {} } },
       runtime,
       downloads: setupOptions.downloads,
       tabs: { getCurrent: async () => ({ id: 42 }), update: async (_, destination) => destinations.push(destination.url) },
@@ -135,14 +135,18 @@ test("Enhance appears at the bottom of the sections menu and uses the same actio
 
   const { elements, clickHandlers, destinations, messages } = await enhancerFixture(
     async () => ({ ok: true, outputUrl: "file:///tmp/enhanced.pdf" }),
+    undefined, undefined, undefined, undefined, { savedModels: { extractModel: "removed-ocr:latest", reviewModel: "sec-ocr-review:latest" } },
   );
   elements.get("#section-popover").hidden = false;
   await clickHandlers.get("section-enhance-pdf")();
   assert.equal(elements.get("#section-popover").hidden, true);
   assert.equal(elements.get("#enhancer-model-popover").open, true);
   assert.equal(destinations.length, 1);
-  assert.equal(elements.get("#enhancer-extract-model").value, "deepseek-ocr:latest");
+  assert.equal(elements.get("#enhancer-extract-model").value, "PaddlePaddle/PaddleOCR-VL-1.8");
+  assert.ok(elements.get("#enhancer-extract-model").options.some(option => option.text === "PaddleOCR-VL 1.8"));
+  assert.ok(elements.get("#enhancer-review-model").options.every(option => option.value !== "PaddlePaddle/PaddleOCR-VL-1.8"));
   assert.equal(elements.get("#enhancer-review-model").value, "gemma4:26b");
+  assert.ok(elements.get("#enhancer-review-model").options.some(option => option.value === "gemma4:31b"));
   assert.equal(elements.get("#enhancer-performance").value, "background");
   elements.get("#enhancer-performance").value = "balanced";
   elements.get("#enhancer-review-model").value = "other:latest";
@@ -150,7 +154,7 @@ test("Enhance appears at the bottom of the sections menu and uses the same actio
   assert.equal(elements.get("#enhancer-model-popover").open, false);
   assert.equal(destinations.length, 2);
   const start = messages.filter(message => message.action === "enhance-pdf-start").at(-1);
-  assert.equal(start.extractModel, "deepseek-ocr:latest");
+  assert.equal(start.extractModel, "PaddlePaddle/PaddleOCR-VL-1.8");
   assert.equal(start.reviewModel, "other:latest");
   assert.equal(start.performanceProfile, "balanced");
   assert.equal(elements.get("#section-enhance-pdf").disabled, false);

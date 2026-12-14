@@ -48,7 +48,8 @@ class EnhancerCliTest(unittest.TestCase):
                 )
             self.assertEqual(result, output_file)
             self.assertEqual(calls, [[
-                "/bin/bash", str(executable), str(input_file), str(output_file), "--force-ocr", "--ai-review"
+                "/bin/bash", str(executable), str(input_file), str(output_file), "--force-ocr", "--ai-review",
+                "--extract-model", "PaddlePaddle/PaddleOCR-VL-1.8"
             ]])
             stamp.assert_called_once_with(output_file, "https://example.org/document.pdf")
 

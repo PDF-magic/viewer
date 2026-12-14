@@ -343,6 +343,7 @@ raise SystemExit(host.main())
         with patch.object(host, "urlopen", return_value=BytesIO(b'{"models":[{"name":"vision:latest"},{"name":"vision:latest"},{"name":"other:7b"}]}')) as request:
             result = host.ollama_models()
         self.assertEqual(result["models"], ["other:7b", "vision:latest"])
+        self.assertEqual(result["defaultExtractModel"], "PaddlePaddle/PaddleOCR-VL-1.8")
         self.assertEqual(result["defaultReviewModel"], "gemma4:26b")
         self.assertEqual(result["defaultAdvancedReviewModel"], "gemma4:31b")
         request.assert_called_once_with("http://127.0.0.1:11434/api/tags", timeout=8)
@@ -388,8 +389,9 @@ raise SystemExit(host.main())
             self.assertEqual(len(calls), 2)
 
     def test_all_enhancement_modes_reread_text_with_ai(self):
-        self.assertEqual(host.enhancement_options("deep"), ["--force-ocr", "--ai-review"])
-        self.assertEqual(host.enhancement_options("light"), ["--force-ocr", "--ai-review"])
+        expected = ["--force-ocr", "--ai-review", "--extract-model", "PaddlePaddle/PaddleOCR-VL-1.8"]
+        self.assertEqual(host.enhancement_options("deep"), expected)
+        self.assertEqual(host.enhancement_options("light"), expected)
         with self.assertRaisesRegex(ValueError, "unsupported enhancement mode"):
             host.enhancement_options("unknown")
 
