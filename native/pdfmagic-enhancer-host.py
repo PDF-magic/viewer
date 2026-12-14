@@ -28,8 +28,8 @@ from urllib.request import Request, urlopen
 PIPELINE_VERSION = 5
 OLLAMA_API = "http://127.0.0.1:11434/api"
 DEFAULT_EXTRACT_MODEL = "deepseek-ocr:latest"
-DEFAULT_REVIEW_MODEL = "pdfmagic-reviewer:latest"
-DEFAULT_ADVANCED_REVIEW_MODEL = "pdfmagic-reviewer-advanced:latest"
+DEFAULT_REVIEW_MODEL = "gemma4:26b"
+DEFAULT_ADVANCED_REVIEW_MODEL = "gemma4:31b"
 
 HOST_CONFIG = Path.home() / ".config" / "pdf-magic" / "enhancer-host.json"
 OLLAMA_HOST = "127.0.0.1:11434"

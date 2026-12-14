@@ -500,15 +500,16 @@ async function refreshModels() {
     fillModelSelect(extractModel, previous.extractModel || preferredModels.extractModel || result.defaultExtractModel);
     defaultAdvancedReviewModel = typeof result.defaultAdvancedReviewModel === "string" ? result.defaultAdvancedReviewModel : "";
     const wantedReview = previous.reviewModel || preferredModels.reviewModel || result.defaultReviewModel;
-    fillModelSelect(reviewModel, wantedReview === "sec-ocr-review:latest" && result.defaultReviewModel === "pdfmagic-reviewer:latest"
+    const legacyReviewers = ["sec-ocr-review:latest", "pdfmagic-reviewer:latest", "pdfmagic-reviewer-advanced:latest"];
+    fillModelSelect(reviewModel, legacyReviewers.includes(wantedReview) && result.defaultReviewModel === "gemma4:26b"
       ? result.defaultReviewModel : wantedReview);
     modelStatus.textContent = installedModels.length
       ? `${installedModels.length} installed model(s). Choose image-capable models for OCR.`
       : "No Ollama models found. Download a model below.";
     const missingReviewers = [result.defaultReviewModel, defaultAdvancedReviewModel]
-      .filter(name => typeof name === "string" && name.startsWith("pdfmagic-reviewer") && !installedModels.includes(name));
+      .filter(name => typeof name === "string" && name.startsWith("gemma4:") && !installedModels.includes(name));
     if (missingReviewers.length) {
-      modelStatus.textContent = `Missing bundled reviewer(s): ${missingReviewers.join(", ")}. Run ./setup/ollama.sh in the Enhancer checkout, then refresh.`;
+      modelStatus.textContent = `Missing reviewer model(s): ${missingReviewers.join(", ")}. Run ./setup/ollama.sh in the Enhancer checkout, then refresh.`;
     }
   } catch (error) {
     installedModels = [];
