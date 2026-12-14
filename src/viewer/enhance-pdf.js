@@ -483,10 +483,6 @@ function syncModelControls() {
   modelStart.disabled = modelsBusy || !extractionModels.includes(extractModel.value) || !reviewModels.includes(reviewModel.value);
 }
 
-function isRetiredModel(name) {
-  return /^deepseek-ocr(?::|$)/i.test(name);
-}
-
 function fillModelSelect(select, models, wanted, localModel) {
   const placeholder = wanted && !models.includes(wanted) ? `Not installed: ${wanted}` : "Choose a model";
   select.replaceChildren(new Option(placeholder, ""), ...models.map(name =>
@@ -505,14 +501,14 @@ async function refreshModels() {
     const paddleModel = result.defaultExtractModel === "PaddlePaddle/PaddleOCR-VL-1.8"
       ? result.defaultExtractModel : null;
     reviewModels = Array.isArray(result.models)
-      ? result.models.filter(name => typeof name === "string" && !isRetiredModel(name)) : [];
+      ? result.models.filter(name => typeof name === "string") : [];
     extractionModels = paddleModel ? [paddleModel, ...reviewModels.filter(name => name !== paddleModel)] : reviewModels;
     const wantedExtraction = previous.extractModel || preferredModels.extractModel;
     const wantedReview = previous.reviewModel || preferredModels.reviewModel;
     fillModelSelect(extractModel, extractionModels,
-      wantedExtraction && !isRetiredModel(wantedExtraction) ? wantedExtraction : paddleModel, paddleModel);
+      extractionModels.includes(wantedExtraction) ? wantedExtraction : result.defaultExtractModel, paddleModel);
     fillModelSelect(reviewModel, reviewModels,
-      wantedReview && !isRetiredModel(wantedReview) ? wantedReview : result.defaultReviewModel);
+      reviewModels.includes(wantedReview) ? wantedReview : result.defaultReviewModel);
     modelStatus.textContent = reviewModels.length
       ? `${reviewModels.length} installed Ollama model(s). Choose an image-capable review model.`
       : "No Ollama review models found. Download a model below.";
