@@ -4,7 +4,7 @@ import test from "node:test";
 import vm from "node:vm";
 
 const source = readFileSync(
-  new URL("../src/viewer/clipboard-fallback.js", import.meta.url),
+  new URL("../src/viewer/selection/clipboard-fallback.js", import.meta.url),
   "utf8",
 );
 const markup = readFileSync(new URL("../src/viewer.html", import.meta.url), "utf8");
@@ -70,7 +70,7 @@ test("normal clipboard writes keep using the async Clipboard API", async () => {
 });
 
 test("the clipboard fallback loads before viewer copy handlers", () => {
-  const fallbackIndex = markup.indexOf('src="viewer/clipboard-fallback.js"');
+  const fallbackIndex = markup.indexOf('src="viewer/selection/clipboard-fallback.js"');
   const viewerIndex = markup.indexOf('src="viewer/viewer.js"');
   const fileCopyIndex = markup.indexOf('src="viewer/sharing/copy-file-url.js"');
 

@@ -1,4 +1,4 @@
-import { hasPageSizedImage } from "./theme/scanned-page-images.js";
+import { hasPageSizedImage } from "../theme/scanned-page-images.js";
 
 const PREVIEW_WIDTH = 768;
 const MAX_PREVIEW_PIXELS = 1024 * 1024;

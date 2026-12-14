@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 
-const source = readFileSync(new URL("../src/viewer/enhance-pdf.js", import.meta.url), "utf8")
+const source = readFileSync(new URL("../src/viewer/enhancement/enhance.js", import.meta.url), "utf8")
   .replace(/^import .*;\n/gm, "");
 const markup = readFileSync(new URL("../src/viewer.html", import.meta.url), "utf8");
 

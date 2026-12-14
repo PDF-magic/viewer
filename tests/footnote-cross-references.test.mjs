@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { crossReferencedFootnotes, findFootnoteCrossReferences } from "../src/viewer/navigation/footnote-cross-references.js";
+import { crossReferencedFootnotes, findFootnoteCrossReferences } from "../src/viewer/navigation/footnotes/cross-references.js";
 
 test("finds explicit supra and infra citations in either order", () => {
   assert.deepEqual(findFootnoteCrossReferences(
@@ -51,5 +51,5 @@ test("cross-reference browser is accessible from the PDF viewer's tools menu", (
   const markup = readFileSync(new URL("../src/viewer.html", import.meta.url), "utf8");
   assert.match(markup, /id="cross-reference-notes"/);
   assert.match(markup, /id="cross-reference-dialog"/);
-  assert.match(markup, /viewer\/navigation\/footnote-cross-reference-panel\.js/);
+  assert.match(markup, /viewer\/navigation\/footnotes\/cross-reference-panel\.js/);
 });

@@ -1,6 +1,6 @@
-import { pdfDocumentSessionReady } from "../pdf-document-session.js";
-import { appendFootnotesForPage } from "./footnote-index.js";
-import { scrollToTarget } from "./footnote-jump.js";
+import { pdfDocumentSessionReady } from "../document/session.js";
+import { appendFootnotesForPage } from "./footnotes/index.js";
+import { scrollToTarget } from "./footnotes/jump.js";
 
 const scrubber = document.querySelector("#document-scrubber");
 const range = document.querySelector("#document-scrubber-range");

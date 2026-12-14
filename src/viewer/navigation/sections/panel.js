@@ -2,8 +2,8 @@ import {
   groupSectionReferences,
   outlinedSectionHeadings,
   scanSectionReferencesForPage,
-} from "./section-cross-references.js";
-import { pdfDocumentSessionReady } from "../pdf-document-session.js";
+} from "./references.js";
+import { pdfDocumentSessionReady } from "../../document/session.js";
 
 const openButton = document.querySelector("#section-cross-reference-notes");
 const dialog = document.querySelector("#section-cross-reference-dialog");

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import { PageTextCache } from "../src/viewer/search/page-text-cache.js";
-import { footnoteRulesForPage, appendFootnotesForPage } from "../src/viewer/navigation/footnote-index.js";
+import { footnoteRulesForPage, appendFootnotesForPage } from "../src/viewer/navigation/footnotes/index.js";
 
 function loadFunction(path, name, bindings) {
   const source = readFileSync(new URL(path, import.meta.url), "utf8");
@@ -42,7 +42,7 @@ test("footnote lookup extracts separator geometry without retaining image operat
     getTextContent: async () => ({ items }), getViewport: () => viewport,
     getOperatorList: async () => operatorList, cleanup: () => cleanups++,
   };
-  const pageData = loadFunction("../src/viewer/navigation/footnote-jump.js", "pageData", { footnoteRulesForPage });
+  const pageData = loadFunction("../src/viewer/navigation/footnotes/jump.js", "pageData", { footnoteRulesForPage });
   const data = await pageData({ getPage: async () => page }, 1, operators);
   assert.equal(cleanups, 1);
   assert.deepEqual(Object.keys(data).sort(), ["items", "rules", "viewport"]);
@@ -80,7 +80,7 @@ test("minimap releases individual thumbnails after composition and partial failu
   for (const fails of [false, true]) {
     const canvases = Array.from({ length: 3 }, () => ({ width: 50, height: 70 }));
     let composed = false;
-    const renderAll = loadFunction("../src/viewer/navigation/minimap.js", "renderAllThumbnails", {
+    const renderAll = loadFunction("../src/viewer/navigation/minimap/index.js", "renderAllThumbnails", {
       thumbnailDocument: { numPages: 3 }, thumbnailGeneration: 1,
       MINIMAP_RENDER_CONCURRENCY: 3, minimapEnabled: () => true,
       viewer: { querySelectorAll: () => [1, 2, 3] }, ensureTiles() {},

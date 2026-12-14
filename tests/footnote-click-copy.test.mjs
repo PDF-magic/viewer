@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import { footnoteToMarkdown } from "../src/viewer/selection/markdown-copy.js";
-import { footnotesForPage } from "../src/viewer/navigation/footnote-index.js";
+import { footnotesForPage } from "../src/viewer/navigation/footnotes/index.js";
 
 const source = readFileSync(
-  new URL("../src/viewer/navigation/footnote-jump.js", import.meta.url), "utf8",
+  new URL("../src/viewer/navigation/footnotes/jump.js", import.meta.url), "utf8",
 ).replace(/^import .*$/gm, "").replace(/^export .*$/gm, "");
 
 function makeViewer({ enabled = true, noteText = "A [citation] with *emphasis*.",

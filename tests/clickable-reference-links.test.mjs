@@ -51,10 +51,10 @@ test("recognize a confirmed raised numeric footnote marker but not body numbers"
 
 test("reference preference is in More PDF tools and only controls inferred links", () => {
   const markup = readFileSync(new URL("../src/viewer.html", import.meta.url), "utf8");
-  const settings = readFileSync(new URL("../src/viewer/viewer-settings.js", import.meta.url), "utf8");
-  const css = readFileSync(new URL("../src/viewer/annotation-layer.css", import.meta.url), "utf8");
+  const settings = readFileSync(new URL("../src/viewer/settings/controls.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../src/viewer/rendering/annotation-layer.css", import.meta.url), "utf8");
   const viewer = readFileSync(new URL("../src/viewer/viewer.js", import.meta.url), "utf8");
-  const footnotes = readFileSync(new URL("../src/viewer/navigation/footnote-jump.js", import.meta.url), "utf8");
+  const footnotes = readFileSync(new URL("../src/viewer/navigation/footnotes/jump.js", import.meta.url), "utf8");
   assert.match(markup, /id="tools-menu"[\s\S]*id="clickable-references"[^>]*checked/);
   assert.match(settings, /referenceClicksEnabled\(localStorage\.getItem\(CLICKABLE_REFERENCES_STORAGE_KEY\)\)/);
   assert.match(settings, /classList\.toggle\("clickable-references-disabled", !enabled\)/);
@@ -66,7 +66,7 @@ test("reference preference is in More PDF tools and only controls inferred links
 });
 
 test("generated hyperlinks use the theme accent without restyling native PDF links", () => {
-  const css = readFileSync(new URL("../src/viewer/annotation-layer.css", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../src/viewer/rendering/annotation-layer.css", import.meta.url), "utf8");
   const hoverRules = [
     css.match(/\.printed-contents-link:hover\s*\{([^}]*)\}/)?.[1],
     css.match(/\.clickable-reference-link:hover\s*\{([^}]*)\}/)?.[1],

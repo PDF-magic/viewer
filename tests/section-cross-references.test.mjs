@@ -4,7 +4,7 @@ import test from 'node:test';
 import {
   outlinedSectionHeadings, findExplicitSectionReferences,
   scanSectionReferencesForPage, groupSectionReferences,
-} from '../src/viewer/navigation/section-cross-references.js';
+} from '../src/viewer/navigation/sections/references.js';
 
 const outline = [
   { title: 'I. Introduction', dest: [0], items: [{ title: 'A. Background', dest: [1] }] },
@@ -60,6 +60,6 @@ test('section cross-reference dialog is linked in viewer', () => {
   const viewer = readFileSync(new URL('../src/viewer/viewer.js', import.meta.url), 'utf8');
   assert.match(markup, /id="section-cross-reference-notes"/);
   assert.match(markup, /id="section-cross-reference-dialog"/);
-  assert.match(markup, /viewer\/navigation\/section-cross-reference-panel\.js/);
+  assert.match(markup, /viewer\/navigation\/sections\/panel\.js/);
   assert.match(viewer, /pdf-viewer-section-cross-reference-target/);
 });

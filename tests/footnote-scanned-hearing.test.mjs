@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { appendFootnotesForPage } from "../src/viewer/navigation/footnote-index.js";
+import { appendFootnotesForPage } from "../src/viewer/navigation/footnotes/index.js";
 
 // Original OCR geometry, including scan tilt and raster-only separator lines.
 const pages = JSON.parse(readFileSync(new URL("./fixtures/footnotes-1973-hearing.json", import.meta.url)));
@@ -22,7 +22,7 @@ test("scanned hearing recovers the flattened label and full tilted note paragrap
 
 test("current-page lookup finds the complete scan note without decoding other pages", async () => {
   const { default: vm } = await import("node:vm");
-  const source = readFileSync(new URL("../src/viewer/navigation/footnote-jump.js", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../src/viewer/navigation/footnotes/jump.js", import.meta.url), "utf8");
   const context = vm.createContext({ appendFootnotesForPage, pageCache: new Map(), lookupRequestId: 1 });
   vm.runInContext(source.slice(source.indexOf("async function pageData("), source.indexOf("function scrollToTarget(")), context);
   const page = pages.find(page => page.n === 181);

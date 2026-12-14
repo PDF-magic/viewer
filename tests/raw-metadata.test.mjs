@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { rawMetadataSections } from "../src/viewer/raw-metadata.js";
+import { rawMetadataSections } from "../src/viewer/document/metadata/raw.js";
 
 const html = readFileSync(new URL("../src/viewer.html", import.meta.url), "utf8");
 const viewer = readFileSync(new URL("../src/viewer/viewer.js", import.meta.url), "utf8");

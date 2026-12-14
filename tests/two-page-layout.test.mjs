@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 
-const source = readFileSync(new URL("../src/viewer/viewer-settings.js", import.meta.url), "utf8");
+const source = readFileSync(new URL("../src/viewer/settings/controls.js", import.meta.url), "utf8");
 const html = readFileSync(new URL("../src/viewer.html", import.meta.url), "utf8");
 const css = readFileSync(new URL("../src/viewer/viewer.css", import.meta.url), "utf8");
 

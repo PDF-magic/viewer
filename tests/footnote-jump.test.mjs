@@ -4,7 +4,7 @@ import test from "node:test";
 import vm from "node:vm";
 
 const source = readFileSync(
-  new URL("../src/viewer/navigation/footnote-jump.js", import.meta.url),
+  new URL("../src/viewer/navigation/footnotes/jump.js", import.meta.url),
   "utf8",
 );
 const markup = readFileSync(new URL("../src/viewer.html", import.meta.url), "utf8");
@@ -25,7 +25,7 @@ function loadFootnoteHelpers() {
     RegExp,
     String,
   });
-  const runnableSource = (readFileSync(new URL("../src/viewer/navigation/footnote-index.js", import.meta.url), "utf8") + source).replace(/^import .*$/gm, "").replace(/^export \{.*$/gm, "").replace(/^export /gm, "");
+  const runnableSource = (readFileSync(new URL("../src/viewer/navigation/footnotes/index.js", import.meta.url), "utf8") + source).replace(/^import .*$/gm, "").replace(/^export \{.*$/gm, "").replace(/^export /gm, "");
   vm.runInContext(runnableSource, context);
   return context;
 }
@@ -57,7 +57,7 @@ test("inline font fragments do not split a single-column footnote highlight", ()
 test("standalone footnote form is absent but inline navigation remains available", () => {
   assert.doesNotMatch(markup, /id="footnote-jump"/);
   assert.doesNotMatch(markup, /id="footnote-number"/);
-  assert.match(markup, /viewer\/navigation\/footnote-jump\.js/);
+  assert.match(markup, /viewer\/navigation\/footnotes\/jump\.js/);
   assert.match(source, /pdf-viewer-inline-footnote-jump/);
   assert.match(source, /pdf-viewer-footnote-jump/);
   assert.doesNotMatch(styles, /\.tool-footnote-jump/);

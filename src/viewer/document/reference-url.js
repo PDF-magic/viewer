@@ -1,4 +1,4 @@
-import { pdfDocumentSessionReady } from "./pdf-document-session.js";
+import { pdfDocumentSessionReady } from "./session.js";
 
 const PDF_MAGIC_SOURCE_KEY = "PDFMagicSourceURL";
 

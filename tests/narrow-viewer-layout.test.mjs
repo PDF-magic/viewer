@@ -4,7 +4,7 @@ import test from "node:test";
 
 const viewerStyles = readFileSync(new URL("../src/viewer/viewer.css", import.meta.url), "utf8");
 const toolbarStyles = readFileSync(new URL("../src/viewer/navigation/toolbar-layout.css", import.meta.url), "utf8");
-const minimapStyles = readFileSync(new URL("../src/viewer/navigation/minimap.css", import.meta.url), "utf8");
+const minimapStyles = readFileSync(new URL("../src/viewer/navigation/minimap/index.css", import.meta.url), "utf8");
 
 test("narrow PDF pages preserve rounded, outlined corners with side clearance", () => {
   assert.match(viewerStyles, /\.page\s*\{[^}]*border-radius:\s*8px;[^}]*box-shadow:\s*0 0 0 1px var\(--page-border\);/);

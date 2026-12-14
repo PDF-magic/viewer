@@ -1,9 +1,9 @@
-import { pdfDocumentSessionReady } from "../pdf-document-session.js";
+import { pdfDocumentSessionReady } from "../../document/session.js";
 import {
   createThumbnailCacheKey,
   readThumbnailCache,
   writeThumbnailCache,
-} from "./minimap-cache.js";
+} from "./cache.js";
 
 const viewer = document.querySelector("#viewer");
 const minimapShell = document.querySelector("#minimap-shell");

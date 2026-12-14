@@ -1,4 +1,4 @@
-import { pageLabelIndexReady } from "./printed-page-index.js";
+import { pageLabelIndexReady } from "../printed/page-index.js";
 
 const rail = document.querySelector("#page-tabs");
 const pageInput = document.querySelector("#page-number");

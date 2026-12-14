@@ -1,6 +1,6 @@
-import { appendFootnotesForPage, candidateForPage, footnoteRulesForPage } from "./footnote-index.js";
-import { pdfDocumentSessionReady } from "../pdf-document-session.js";
-import { footnoteToMarkdown } from "../selection/markdown-copy.js";
+import { appendFootnotesForPage, candidateForPage, footnoteRulesForPage } from "./index.js";
+import { pdfDocumentSessionReady } from "../../document/session.js";
+import { footnoteToMarkdown } from "../../selection/markdown-copy.js";
 
 const pageNumberInput = document.querySelector("#page-number");
 

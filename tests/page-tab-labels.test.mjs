@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   findPrintedPageCounter, mergedPageTabLabels, parsePrintedPageCounter,
-} from "../src/viewer/navigation/page-tab-labels.js";
+} from "../src/viewer/navigation/tabs/labels.js";
 
 const viewerMarkup = readFileSync(new URL("../src/viewer.html", import.meta.url), "utf8");
-const minimapSource = readFileSync(new URL("../src/viewer/navigation/minimap.js", import.meta.url), "utf8");
+const minimapSource = readFileSync(new URL("../src/viewer/navigation/minimap/index.js", import.meta.url), "utf8");
 const viewerSource = readFileSync(new URL("../src/viewer/viewer.js", import.meta.url), "utf8");
 const viewport = {
   width: 612, height: 792,
@@ -53,7 +53,7 @@ test("ignores implausible counters and supports literal Roman case", () => {
 test("right-side rail integrates with the viewer and persists its own preference", () => {
   assert.match(viewerMarkup, /id="page-tabs"[^>]*aria-label="Document pages"/);
   assert.match(viewerMarkup, /id="minimap-page-tabs-toggle"/);
-  assert.match(viewerMarkup, /src="viewer\/navigation\/page-tabs\.js"/);
+  assert.match(viewerMarkup, /src="viewer\/navigation\/tabs\/index\.js"/);
   assert.match(minimapSource, /localStorage\.setItem\(PAGE_TABS_STORAGE_KEY, String\(enabled\)\)/);
   assert.match(viewerSource, /pdf-viewer-page-changed/);
 });

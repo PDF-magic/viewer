@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { candidateForPage, footnotesForPage } from "../src/viewer/navigation/footnote-index.js";
+import { candidateForPage, footnotesForPage } from "../src/viewer/navigation/footnotes/index.js";
 
 // A condensed text-layer reproduction of NBER w9126, printed page 19:
 // footnote 19 wraps to two hanging lines and a printed page counter follows.

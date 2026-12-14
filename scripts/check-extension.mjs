@@ -113,10 +113,10 @@ for (const path of [
 }
 
 const sourceViewer = await readFile("src/viewer/viewer.js", "utf8");
-const sourcePdfSource = await readFile("src/viewer/pdf-source.js", "utf8");
+const sourcePdfSource = await readFile("src/viewer/document/source.js", "utf8");
 const sourceBackground = await readFile("src/background.js", "utf8");
 const builtViewerModules = await Promise.all(
-  ["dist/viewer/viewer.js", "dist/viewer/navigation/minimap.js", ...(
+  ["dist/viewer/viewer.js", "dist/viewer/navigation/minimap/index.js", ...(
     await readdir("dist/viewer/chunks")
   ).filter((name) => name.endsWith(".js")).map((name) => join("dist/viewer/chunks", name))]
     .map((path) => readFile(path, "utf8")),

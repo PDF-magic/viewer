@@ -30,8 +30,8 @@ await Promise.all([
   build({
     entryPoints: [
       "src/viewer/viewer.js",
-      "src/viewer/navigation/footnote-jump.js",
-      "src/viewer/navigation/minimap.js",
+      "src/viewer/navigation/footnotes/jump.js",
+      "src/viewer/navigation/minimap/index.js",
     ],
     bundle: true,
     splitting: true,

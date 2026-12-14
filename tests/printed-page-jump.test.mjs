@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
 import { readFileSync } from "node:fs";
-import { confirmedPrintedPageLabels, parsePrintedPageCounter } from "../src/viewer/navigation/page-tab-labels.js";
-import { createPageLabelIndex, matchingDocumentPageLabels } from "../src/viewer/navigation/printed-page-index.js";
-import { printedPageShortcutQuery } from "../src/viewer/navigation/printed-page-shortcut.js";
+import { confirmedPrintedPageLabels, parsePrintedPageCounter } from "../src/viewer/navigation/tabs/labels.js";
+import { createPageLabelIndex, matchingDocumentPageLabels } from "../src/viewer/navigation/printed/page-index.js";
+import { printedPageShortcutQuery } from "../src/viewer/navigation/printed/page-shortcut.js";
 
 const fixturePage = (footer) => ({
   cleanup() {},
@@ -78,11 +78,11 @@ test("page tabs and printed lookup share a resumable scan, even with tabs hidden
 
 test("standalone printed page search is wired separately from the physical page field", () => {
   const html = readFileSync(new URL("../src/viewer.html", import.meta.url), "utf8");
-  const script = readFileSync(new URL("../src/viewer/navigation/printed-page-jump.js", import.meta.url), "utf8");
-  const tabs = readFileSync(new URL("../src/viewer/navigation/page-tabs.js", import.meta.url), "utf8");
+  const script = readFileSync(new URL("../src/viewer/navigation/printed/page-jump.js", import.meta.url), "utf8");
+  const tabs = readFileSync(new URL("../src/viewer/navigation/tabs/index.js", import.meta.url), "utf8");
   assert.match(html, /id="printed-page-jump"/);
   assert.match(html, /id="printed-page-number"/);
-  assert.match(html, /viewer\/navigation\/printed-page-jump\.js/);
+  assert.match(html, /viewer\/navigation\/printed\/page-jump\.js/);
   assert.match(script, /pageIndex\.scan\(\)/);
   assert.match(script, /physicalPage\.dispatchEvent\(new Event\("change"/);
   assert.match(tabs, /pageLabelIndexReady/);
@@ -102,7 +102,7 @@ test("asterisk suffix requests printed labels rather than PDF page indices", () 
 test("standalone printed search defaults off, but * uses the ordinary field", () => {
   const html = readFileSync(new URL("../src/viewer.html", import.meta.url), "utf8");
   const css = readFileSync(new URL("../src/viewer/viewer.css", import.meta.url), "utf8");
-  const settings = readFileSync(new URL("../src/viewer/viewer-settings.js", import.meta.url), "utf8");
+  const settings = readFileSync(new URL("../src/viewer/settings/controls.js", import.meta.url), "utf8");
   const viewer = readFileSync(new URL("../src/viewer/viewer.js", import.meta.url), "utf8");
   const toolbar = readFileSync(new URL("../src/viewer/navigation/toolbar-layout.js", import.meta.url), "utf8");
   assert.match(html, /id="printed-page-jump"[^>]* hidden>/);
@@ -113,7 +113,7 @@ test("standalone printed search defaults off, but * uses the ordinary field", ()
   assert.match(settings, /form\.hidden = !enabled/);
   assert.match(viewer, /printedPageShortcutQuery\(pageNumberInput\.value\)/);
   assert.match(viewer, /"pdf-viewer-printed-page-request"/);
-  const jump = readFileSync(new URL("../src/viewer/navigation/printed-page-jump.js", import.meta.url), "utf8");
+  const jump = readFileSync(new URL("../src/viewer/navigation/printed/page-jump.js", import.meta.url), "utf8");
   assert.match(jump, /addEventListener\("pdf-viewer-printed-page-request"/);
   assert.match(viewer, /"pdf-viewer-toast"/);
   assert.match(toolbar, /pageNumberInput\.value\.trim\(\)\.endsWith\("\*"\)/);

@@ -1,5 +1,5 @@
-import { footnotesForPage } from "./footnote-index.js";
-import { findExplicitSectionReferences } from "./section-cross-references.js";
+import { footnotesForPage } from "./footnotes/index.js";
+import { findExplicitSectionReferences } from "./sections/references.js";
 
 // This controls inferred text links only. The PDF's own link annotations, and
 // explicit navigation tools, are never disabled by this preference.

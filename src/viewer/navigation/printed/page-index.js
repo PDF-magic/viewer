@@ -1,5 +1,5 @@
-import { pdfDocumentSessionReady } from "../pdf-document-session.js";
-import { confirmedPrintedPageLabels, findPrintedPageCounter } from "./page-tab-labels.js";
+import { pdfDocumentSessionReady } from "../../document/session.js";
+import { confirmedPrintedPageLabels, findPrintedPageCounter } from "../tabs/labels.js";
 
 function normalizeLabel(value) {
   const key = String(value ?? "").normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase("en");

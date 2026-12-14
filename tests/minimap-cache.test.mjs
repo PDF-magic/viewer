@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createThumbnailCacheKey } from "../src/viewer/navigation/minimap-cache.js";
+import { createThumbnailCacheKey } from "../src/viewer/navigation/minimap/cache.js";
 
 const source = readFileSync(
-  new URL("../src/viewer/navigation/minimap-cache.js", import.meta.url),
+  new URL("../src/viewer/navigation/minimap/cache.js", import.meta.url),
   "utf8",
 );
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { imageCropPixels, imageRegionsFromCoordinates } from "../src/viewer/images/image-gallery-utils.js";
+import { imageCropPixels, imageRegionsFromCoordinates } from "../src/viewer/images/gallery/utils.js";
 
 test("finds individual embedded image bounds in document order", () => {
   const coords = new Float32Array([

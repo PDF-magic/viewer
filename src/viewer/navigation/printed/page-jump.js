@@ -1,4 +1,4 @@
-import { matchingDocumentPageLabels, pageLabelIndexReady } from "./printed-page-index.js";
+import { matchingDocumentPageLabels, pageLabelIndexReady } from "./page-index.js";
 
 const form = document.querySelector("#printed-page-jump");
 const input = document.querySelector("#printed-page-number");

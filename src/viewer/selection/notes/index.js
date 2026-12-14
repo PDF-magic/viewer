@@ -1,8 +1,8 @@
 import {
   formatSelectionNotes, normalizeNoteQuote, notesStorageKey,
   resolveNoteOffsets, selectionNotesFilename,
-} from "./selection-notes-model.js";
-import { pdfDocumentSessionReady } from "../pdf-document-session.js";
+} from "./model.js";
+import { pdfDocumentSessionReady } from "../../document/session.js";
 
 const viewer = document.querySelector("#viewer");
 const actionBar = document.querySelector("#selection-note-actions");

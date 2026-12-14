@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { findClickableReferences } from "../src/viewer/navigation/clickable-reference-links.js";
-import { appendFootnotesForPage } from "../src/viewer/navigation/footnote-index.js";
+import { appendFootnotesForPage } from "../src/viewer/navigation/footnotes/index.js";
 
 test("one footnote highlights both columns and continues onto the next PDF page", async () => {
   const loading = getDocument({

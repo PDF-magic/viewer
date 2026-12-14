@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
-import { footnotesForPage, footnoteContinuationForPage, appendFootnotesForPage } from "../src/viewer/navigation/footnote-index.js";
+import { footnotesForPage, footnoteContinuationForPage, appendFootnotesForPage } from "../src/viewer/navigation/footnotes/index.js";
 
 const source = readFileSync(new URL("../src/viewer/navigation/document-scrubber.js", import.meta.url), "utf8");
 const viewport = { width: 600, height: 800, convertToViewportPoint: (x, y) => [x, y] };
