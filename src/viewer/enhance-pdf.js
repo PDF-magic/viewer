@@ -29,7 +29,8 @@ const modelStart = document.querySelector("#enhancer-model-start");
 const modelRefresh = document.querySelector("#enhancer-model-refresh");
 const modelDownload = document.querySelector("#enhancer-model-download");
 const modelName = document.querySelector("#enhancer-model-name");
-let installedModels = [];
+let reviewModels = [];
+let extractionModels = [];
 let modelsBusy = false;
 let preferredModels = {};
 const sectionNav = document.querySelector("#section-nav");
@@ -136,6 +137,7 @@ function updateEnhancementProgress(stage, completed, total) {
     queued: "Waiting for another PDF enhancement…",
     upload: "Sending PDF for enhancement…",
     ollama: "Starting Ollama for text review…",
+    paddleocr: "Preparing PaddleOCR-VL 1.8…",
     ocr: "Checking text and structure…",
     review: "Enhancing…",
     finalizing: "Building sections and saving PDF…",
@@ -270,6 +272,7 @@ function showEnhancementFailure(message) {
     queued: "Waiting for the enhancer",
     upload: "Sending PDF bytes",
     ollama: "Starting Ollama",
+    paddleocr: "Preparing PaddleOCR-VL 1.8",
     ocr: "Running OCR",
     review: "Reviewing text",
     finalizing: "Saving the enhanced PDF",
@@ -477,13 +480,18 @@ function modelRequest(message, onProgress = () => {}) {
 function syncModelControls() {
   extractModel.disabled = reviewModel.disabled = modelRefresh.disabled = modelDownload.disabled = modelName.disabled = modelsBusy;
   if (performanceSelect) performanceSelect.disabled = modelsBusy;
-  modelStart.disabled = modelsBusy || !installedModels.includes(extractModel.value) || !installedModels.includes(reviewModel.value);
+  modelStart.disabled = modelsBusy || !extractionModels.includes(extractModel.value) || !reviewModels.includes(reviewModel.value);
 }
 
-function fillModelSelect(select, wanted) {
-  const placeholder = installedModels.includes(wanted) ? "Choose a model" : (wanted ? `Not installed: ${wanted}` : "Choose a model");
-  select.replaceChildren(new Option(placeholder, ""), ...installedModels.map(name => new Option(name, name)));
-  select.value = installedModels.includes(wanted) ? wanted : "";
+function isRetiredModel(name) {
+  return /^deepseek-ocr(?::|$)/i.test(name);
+}
+
+function fillModelSelect(select, models, wanted, localModel) {
+  const placeholder = wanted && !models.includes(wanted) ? `Not installed: ${wanted}` : "Choose a model";
+  select.replaceChildren(new Option(placeholder, ""), ...models.map(name =>
+    new Option(name === localModel ? "PaddleOCR-VL 1.8" : name, name)));
+  select.value = models.includes(wanted) ? wanted : "";
 }
 
 async function refreshModels() {
@@ -494,16 +502,24 @@ async function refreshModels() {
   modelStatus.textContent = "Detecting installed Ollama models…";
   try {
     const result = await modelRequest({ action: "list-ollama-models" });
-    installedModels = Array.isArray(result.models) ? result.models.filter(name => typeof name === "string") : [];
-    fillModelSelect(extractModel, previous.extractModel || preferredModels.extractModel || result.defaultExtractModel);
-    fillModelSelect(reviewModel, previous.reviewModel || preferredModels.reviewModel || result.defaultReviewModel);
-    modelStatus.textContent = installedModels.length
-      ? `${installedModels.length} installed model(s). Choose image-capable models for OCR.`
-      : "No Ollama models found. Download a model below.";
+    const paddleModel = result.defaultExtractModel === "PaddlePaddle/PaddleOCR-VL-1.8"
+      ? result.defaultExtractModel : null;
+    reviewModels = Array.isArray(result.models)
+      ? result.models.filter(name => typeof name === "string" && !isRetiredModel(name)) : [];
+    extractionModels = paddleModel ? [paddleModel, ...reviewModels.filter(name => name !== paddleModel)] : reviewModels;
+    const wantedExtraction = previous.extractModel || preferredModels.extractModel;
+    const wantedReview = previous.reviewModel || preferredModels.reviewModel;
+    fillModelSelect(extractModel, extractionModels,
+      wantedExtraction && !isRetiredModel(wantedExtraction) ? wantedExtraction : paddleModel, paddleModel);
+    fillModelSelect(reviewModel, reviewModels,
+      wantedReview && !isRetiredModel(wantedReview) ? wantedReview : result.defaultReviewModel);
+    modelStatus.textContent = reviewModels.length
+      ? `${reviewModels.length} installed Ollama model(s). Choose an image-capable review model.`
+      : "No Ollama review models found. Download a model below.";
   } catch (error) {
-    installedModels = [];
-    fillModelSelect(extractModel, "");
-    fillModelSelect(reviewModel, "");
+    reviewModels = extractionModels = [];
+    fillModelSelect(extractModel, [], "");
+    fillModelSelect(reviewModel, [], "");
     const message = error?.message || "Unable to detect Ollama models";
     modelStatus.textContent = `${message}. Make sure Ollama is running, then refresh.`;
     if (message.startsWith("Install Ollama from ")) {
