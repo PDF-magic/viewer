@@ -1,5 +1,5 @@
-import { pdfDocumentSessionReady } from "../document/session.js";
-import { imageCropPixels, imageRegionsFromCoordinates } from "./image-gallery-utils.js";
+import { pdfDocumentSessionReady } from "../../document/session.js";
+import { imageCropPixels, imageRegionsFromCoordinates } from "./utils.js";
 
 const menu = document.querySelector("#tools-menu");
 const menuToggle = document.querySelector("#tools-button");

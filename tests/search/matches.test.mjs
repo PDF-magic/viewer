@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { findSearchMatches } from "../../src/viewer/search/search-matches.js";
+import { findSearchMatches } from "../../src/viewer/search/matches.js";
 
 for (const leading of [14, 24]) {
   test(`wrapped and paragraph-spaced text remain searchable with ${leading}-point leading`, () => {

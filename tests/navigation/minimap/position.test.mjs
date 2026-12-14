@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const minimap = readFileSync(new URL('../../src/viewer/navigation/minimap/index.js', import.meta.url), 'utf8');
-const settings = readFileSync(new URL('../../src/viewer/settings/controls.js', import.meta.url), 'utf8');
-const minimapStyles = readFileSync(new URL('../../src/viewer/navigation/minimap/index.css', import.meta.url), 'utf8');
-const viewer = readFileSync(new URL('../../src/viewer/viewer.js', import.meta.url), 'utf8');
+const minimap = readFileSync(new URL('../../../src/viewer/navigation/minimap/index.js', import.meta.url), 'utf8');
+const settings = readFileSync(new URL('../../../src/viewer/settings/controls.js', import.meta.url), 'utf8');
+const minimapStyles = readFileSync(new URL('../../../src/viewer/navigation/minimap/index.css', import.meta.url), 'utf8');
+const viewer = readFileSync(new URL('../../../src/viewer/viewer.js', import.meta.url), 'utf8');
 const capture = minimap.match(/function updateMinimapLayout\(update\) \{[\s\S]*?\n\}/)[0];
 const listener = settings.match(/window.addEventListener\("pdf-viewer-minimap-layout-change", \(event\) => \{[\s\S]*?\n  \}\);/)[0];
 

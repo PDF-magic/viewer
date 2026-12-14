@@ -200,7 +200,7 @@ test("handles rotated text but ignores baseline changes and existing line breaks
 async function copyPetitionSelection(pageNumber, start, end, options = {}) {
   const { readFileSync } = await import("node:fs");
   const { appendFootnotesForPage } = await import("../../src/viewer/navigation/footnotes/index.js");
-  const pages = JSON.parse(readFileSync(new URL("../fixtures/footnotes-sta-petition.json", import.meta.url)));
+  const pages = JSON.parse(readFileSync(new URL("../fixtures/footnotes/sta-petition.json", import.meta.url)));
   const viewport = page => ({
     width: page.width, height: page.height,
     convertToViewportPoint: (x, y) => [x, page.height - y],

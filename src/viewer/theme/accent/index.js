@@ -4,7 +4,7 @@ const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
 
 const accentStylesheet = document.createElement("link");
 accentStylesheet.rel = "stylesheet";
-accentStylesheet.href = new URL("./accent-color.css", import.meta.url).href;
+accentStylesheet.href = new URL("./index.css", import.meta.url).href;
 document.head.append(accentStylesheet);
 
 const root = document.documentElement;

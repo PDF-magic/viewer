@@ -1,6 +1,6 @@
-import { findSearchMatches } from "./search-matches.js";
-import { createHighlightGroup, createHighlightLayer } from "../rendering/highlight-regions.js";
-import { selectionLines } from "../selection/lines.js";
+import { findSearchMatches } from "../matches.js";
+import { createHighlightGroup, createHighlightLayer } from "../../rendering/highlight-regions.js";
+import { selectionLines } from "../../selection/lines.js";
 
 const content = new WeakMap();
 

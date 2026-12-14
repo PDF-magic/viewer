@@ -17,7 +17,7 @@
     "check:suites": "node scripts/test-suites.mjs --list",
     "check:syntax": "node scripts/check-javascript.mjs",
     "test:paragraph-double-click": "node --test tests/selection/paragraph-double-click.test.mjs",
-    "test:recovery": "node --test tests/navigation/pdf-tab-recovery.test.mjs"
+    "test:recovery": "node --test tests/navigation/tabs/recovery.test.mjs"
   },
   "dependencies": {
     "an-array-of-english-words": "2.0.0",

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { normalizeSearchText, prepareSearchText } from "../../src/viewer/search/search-text.js";
+import { normalizeSearchText, prepareSearchText } from "../../src/viewer/search/text/index.js";
 
 test("URL search ignores whitespace inserted by PDF line wrapping", () => {
   const query = normalizeSearchText(

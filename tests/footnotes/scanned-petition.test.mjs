@@ -6,7 +6,7 @@ import { appendFootnotesForPage, footnoteRulesForPage, footnotesForPage } from "
 
 // Unenhanced PDF.js text and separator geometry from the SEC's original
 // stapetition080409.pdf. Several printed labels have no text item at all.
-const pages = JSON.parse(readFileSync(new URL("../fixtures/footnotes-sta-petition.json", import.meta.url)));
+const pages = JSON.parse(readFileSync(new URL("../fixtures/footnotes/sta-petition.json", import.meta.url)));
 const viewport = page => ({ width: page.width, height: page.height,
   convertToViewportPoint: (x, y) => [x, page.height - y] });
 const operators = page => ({ fnArray: [], argsArray: page.rules.map(rule =>

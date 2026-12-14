@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import vm from "node:vm";
 
-const worker = await readFile(new URL("../../src/background/pdf-tab-recovery.js", import.meta.url), "utf8");
+const worker = await readFile(new URL("../../../src/background/pdf-tab-recovery.js", import.meta.url), "utf8");
 const VIEWER = "chrome-extension://test-extension/src/viewer.html";
 
 function setup({ fileAccess = true } = {}) {

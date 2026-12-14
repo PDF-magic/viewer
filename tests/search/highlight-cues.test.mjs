@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const searchCueSource = readFileSync(
-  new URL("../../src/viewer/search/search-highlight-cues.js", import.meta.url),
+  new URL("../../src/viewer/search/highlight/cues.js", import.meta.url),
   "utf8",
 );
 

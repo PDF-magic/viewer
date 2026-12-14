@@ -1,4 +1,4 @@
-import "./accent-color.js";
+import "../accent/index.js";
 
 const PRESERVE_IMAGE_COLORS_STORAGE_KEY = "pdf-viewer-preserve-image-colors";
 const preserveImageColorsToggle = document.querySelector("#preserve-image-colors");

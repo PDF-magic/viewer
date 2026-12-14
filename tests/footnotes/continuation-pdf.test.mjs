@@ -7,7 +7,7 @@ import { appendFootnotesForPage } from "../../src/viewer/navigation/footnotes/in
 
 test("one footnote highlights both columns and continues onto the next PDF page", async () => {
   const loading = getDocument({
-    data: new Uint8Array(readFileSync(new URL("../fixtures/footnote-columns-and-pages.pdf", import.meta.url))),
+    data: new Uint8Array(readFileSync(new URL("../fixtures/footnotes/columns-and-pages.pdf", import.meta.url))),
     standardFontDataUrl: new URL("../../node_modules/pdfjs-dist/standard_fonts/", import.meta.url).pathname,
   });
   const pdf = await loading.promise;

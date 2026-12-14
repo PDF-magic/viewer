@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
 import { readFileSync } from "node:fs";
-import { confirmedPrintedPageLabels, parsePrintedPageCounter } from "../../src/viewer/navigation/tabs/labels.js";
-import { createPageLabelIndex, matchingDocumentPageLabels } from "../../src/viewer/navigation/printed/page-index.js";
-import { printedPageShortcutQuery } from "../../src/viewer/navigation/printed/page-shortcut.js";
+import { confirmedPrintedPageLabels, parsePrintedPageCounter } from "../../../src/viewer/navigation/tabs/labels.js";
+import { createPageLabelIndex, matchingDocumentPageLabels } from "../../../src/viewer/navigation/printed/page-index.js";
+import { printedPageShortcutQuery } from "../../../src/viewer/navigation/printed/page-shortcut.js";
 
 const fixturePage = (footer) => ({
   cleanup() {},
@@ -77,16 +77,16 @@ test("page tabs and printed lookup share a resumable scan, even with tabs hidden
 });
 
 test("standalone printed page search is wired separately from the physical page field", () => {
-  const html = readFileSync(new URL("../../src/viewer.html", import.meta.url), "utf8");
-  const script = readFileSync(new URL("../../src/viewer/navigation/printed/page-jump.js", import.meta.url), "utf8");
-  const tabs = readFileSync(new URL("../../src/viewer/navigation/tabs/index.js", import.meta.url), "utf8");
+  const html = readFileSync(new URL("../../../src/viewer.html", import.meta.url), "utf8");
+  const script = readFileSync(new URL("../../../src/viewer/navigation/printed/page-jump.js", import.meta.url), "utf8");
+  const tabs = readFileSync(new URL("../../../src/viewer/navigation/tabs/index.js", import.meta.url), "utf8");
   assert.match(html, /id="printed-page-jump"/);
   assert.match(html, /id="printed-page-number"/);
   assert.match(html, /viewer\/navigation\/printed\/page-jump\.js/);
   assert.match(script, /pageIndex\.scan\(\)/);
   assert.match(script, /physicalPage\.dispatchEvent\(new Event\("change"/);
   assert.match(tabs, /pageLabelIndexReady/);
-  const viewer = readFileSync(new URL("../../src/viewer/viewer.js", import.meta.url), "utf8");
+  const viewer = readFileSync(new URL("../../../src/viewer/viewer.js", import.meta.url), "utf8");
   assert.match(viewer, /document.activeElement === document.querySelector\("#printed-page-number"\)/);
 });
 
@@ -100,11 +100,11 @@ test("asterisk suffix requests printed labels rather than PDF page indices", () 
 });
 
 test("standalone printed search defaults off, but * uses the ordinary field", () => {
-  const html = readFileSync(new URL("../../src/viewer.html", import.meta.url), "utf8");
-  const css = readFileSync(new URL("../../src/viewer/viewer.css", import.meta.url), "utf8");
-  const settings = readFileSync(new URL("../../src/viewer/settings/controls.js", import.meta.url), "utf8");
-  const viewer = readFileSync(new URL("../../src/viewer/viewer.js", import.meta.url), "utf8");
-  const toolbar = readFileSync(new URL("../../src/viewer/navigation/toolbar-layout.js", import.meta.url), "utf8");
+  const html = readFileSync(new URL("../../../src/viewer.html", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../../../src/viewer/viewer.css", import.meta.url), "utf8");
+  const settings = readFileSync(new URL("../../../src/viewer/settings/controls.js", import.meta.url), "utf8");
+  const viewer = readFileSync(new URL("../../../src/viewer/viewer.js", import.meta.url), "utf8");
+  const toolbar = readFileSync(new URL("../../../src/viewer/navigation/toolbar-layout.js", import.meta.url), "utf8");
   assert.match(html, /id="printed-page-jump"[^>]* hidden>/);
   assert.match(html, /id="printed-page-jump-opt-in"/);
   assert.match(html, /id="page-number"[^>]*inputmode="text"/);
@@ -113,16 +113,16 @@ test("standalone printed search defaults off, but * uses the ordinary field", ()
   assert.match(settings, /form\.hidden = !enabled/);
   assert.match(viewer, /printedPageShortcutQuery\(pageNumberInput\.value\)/);
   assert.match(viewer, /"pdf-viewer-printed-page-request"/);
-  const jump = readFileSync(new URL("../../src/viewer/navigation/printed/page-jump.js", import.meta.url), "utf8");
+  const jump = readFileSync(new URL("../../../src/viewer/navigation/printed/page-jump.js", import.meta.url), "utf8");
   assert.match(jump, /addEventListener\("pdf-viewer-printed-page-request"/);
   assert.match(viewer, /"pdf-viewer-toast"/);
   assert.match(toolbar, /pageNumberInput\.value\.trim\(\)\.endsWith\("\*"\)/);
 });
 
 test("clicking total page count requests the final physical page", () => {
-  const html = readFileSync(new URL("../../src/viewer.html", import.meta.url), "utf8");
-  const css = readFileSync(new URL("../../src/viewer/viewer.css", import.meta.url), "utf8");
-  const script = readFileSync(new URL("../../src/viewer/navigation/page-number-input.js", import.meta.url), "utf8");
+  const html = readFileSync(new URL("../../../src/viewer.html", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../../../src/viewer/viewer.css", import.meta.url), "utf8");
+  const script = readFileSync(new URL("../../../src/viewer/navigation/page-number-input.js", import.meta.url), "utf8");
   assert.match(html, /<button id="page-count" type="button" aria-label="Go to last page"/);
   assert.match(html, /id="page-number"[^>]*aria-label="Current page"/);
   assert.match(css, /#page-count:focus-visible/);
@@ -154,10 +154,10 @@ test("clicking total page count requests the final physical page", () => {
 });
 
 test("compact two-row search ends beside Sweetie Bot instead of leaving a large gap", () => {
-  const html = readFileSync(new URL("../../src/viewer.html", import.meta.url), "utf8");
-  const layout = readFileSync(new URL("../../src/viewer/navigation/toolbar-layout.css", import.meta.url), "utf8");
-  const viewerCss = readFileSync(new URL("../../src/viewer/viewer.css", import.meta.url), "utf8");
-  const toolbarScript = readFileSync(new URL("../../src/viewer/navigation/toolbar-layout.js", import.meta.url), "utf8");
+  const html = readFileSync(new URL("../../../src/viewer.html", import.meta.url), "utf8");
+  const layout = readFileSync(new URL("../../../src/viewer/navigation/toolbar-layout.css", import.meta.url), "utf8");
+  const viewerCss = readFileSync(new URL("../../../src/viewer/viewer.css", import.meta.url), "utf8");
+  const toolbarScript = readFileSync(new URL("../../../src/viewer/navigation/toolbar-layout.js", import.meta.url), "utf8");
 
   assert.match(toolbarScript, /TOOLBAR_ROW_BREAKPOINT\s*=\s*900/);
   assert.match(html, /class="search-tools"[\s\S]*?id="search-input"[\s\S]*?class="search-actions"[\s\S]*?id="summarize-chatgpt"/);

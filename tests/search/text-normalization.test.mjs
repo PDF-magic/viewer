@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { mergeWrappedUrlTextItems } from "../../src/viewer/search/search-text-normalization.js";
+import { mergeWrappedUrlTextItems } from "../../src/viewer/search/text/normalization.js";
 
 function searchableText(items) {
   return items.map((item) => ("str" in item ? item.str : "")).join(" ");

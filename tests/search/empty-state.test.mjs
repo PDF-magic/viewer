@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const viewerSource = readFileSync(new URL("../../src/viewer/viewer.js", import.meta.url), "utf8");
-const normalizerSource = readFileSync(new URL('../../src/viewer/search/search-text.js', import.meta.url), 'utf8');
+const normalizerSource = readFileSync(new URL('../../src/viewer/search/text/index.js', import.meta.url), 'utf8');
 const viewerStyles = readFileSync(new URL("../../src/viewer/viewer.css", import.meta.url), "utf8");
 
 test("zero-result searches use a distinct error-colored state", () => {

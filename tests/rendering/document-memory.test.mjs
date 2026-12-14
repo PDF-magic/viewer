@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
-import { PageTextCache } from "../../src/viewer/search/page-text-cache.js";
+import { PageTextCache } from "../../src/viewer/search/text/cache.js";
 import { footnoteRulesForPage, appendFootnotesForPage } from "../../src/viewer/navigation/footnotes/index.js";
 
 function loadFunction(path, name, bindings) {

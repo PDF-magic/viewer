@@ -185,7 +185,7 @@ test("slider counts note occurrences and navigates to their page and vertical po
 });
 
 function realDocumentPages(name) {
-  return JSON.parse(readFileSync(new URL(`../fixtures/footnotes-${name}.json`, import.meta.url), "utf8")).pages;
+  return JSON.parse(readFileSync(new URL(`../fixtures/footnotes/${name}.json`, import.meta.url), "utf8")).pages;
 }
 
 function indexFixture(page) {
@@ -258,7 +258,7 @@ test("note 33 joins apostrophes without adding spaces inside words", () => {
 
 
 test("note 12 includes its unnumbered continuation on the next page without body text", () => {
-  const pages = JSON.parse(readFileSync(new URL("../fixtures/footnote-continuation.json", import.meta.url), "utf8"));
+  const pages = JSON.parse(readFileSync(new URL("../fixtures/footnotes/continuation.json", import.meta.url), "utf8"));
   const note = indexFixture(pages[0]).find((note) => note.number === 12);
   assert.equal(note.continues, true);
   const page = pages[1];
@@ -277,7 +277,7 @@ test("note 12 includes its unnumbered continuation on the next page without body
 });
 
 function federalRegisterFixture() {
-  return JSON.parse(readFileSync(new URL("../fixtures/footnotes-federal-register.json", import.meta.url), "utf8"));
+  return JSON.parse(readFileSync(new URL("../fixtures/footnotes/federal-register.json", import.meta.url), "utf8"));
 }
 
 function appendFixture(index, page, operatorIds, referenceContext) {

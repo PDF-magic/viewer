@@ -4,7 +4,7 @@ import test from "node:test";
 import { appendFootnotesForPage } from "../../src/viewer/navigation/footnotes/index.js";
 
 // Original OCR geometry, including scan tilt and raster-only separator lines.
-const pages = JSON.parse(readFileSync(new URL("../fixtures/footnotes-1973-hearing.json", import.meta.url)));
+const pages = JSON.parse(readFileSync(new URL("../fixtures/footnotes/1973-hearing.json", import.meta.url)));
 
 test("scanned hearing recovers the flattened label and full tilted note paragraph", () => {
   const notes = [];

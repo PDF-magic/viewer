@@ -3,11 +3,11 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   findPrintedPageCounter, mergedPageTabLabels, parsePrintedPageCounter,
-} from "../../src/viewer/navigation/tabs/labels.js";
+} from "../../../src/viewer/navigation/tabs/labels.js";
 
-const viewerMarkup = readFileSync(new URL("../../src/viewer.html", import.meta.url), "utf8");
-const minimapSource = readFileSync(new URL("../../src/viewer/navigation/minimap/index.js", import.meta.url), "utf8");
-const viewerSource = readFileSync(new URL("../../src/viewer/viewer.js", import.meta.url), "utf8");
+const viewerMarkup = readFileSync(new URL("../../../src/viewer.html", import.meta.url), "utf8");
+const minimapSource = readFileSync(new URL("../../../src/viewer/navigation/minimap/index.js", import.meta.url), "utf8");
+const viewerSource = readFileSync(new URL("../../../src/viewer/viewer.js", import.meta.url), "utf8");
 const viewport = {
   width: 612, height: 792,
   convertToViewportPoint: (x, y) => [x, 792 - y],

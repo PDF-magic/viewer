@@ -1,5 +1,5 @@
-import { continuesWrappedUrl } from "./search-text-normalization.js";
-import { normalizeSearchText, prepareSearchText } from "./search-text.js";
+import { continuesWrappedUrl } from "./text/normalization.js";
+import { normalizeSearchText, prepareSearchText } from "./text/index.js";
 
 const segments = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 

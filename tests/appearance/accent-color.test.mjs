@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const accentSource = readFileSync(new URL('../../src/viewer/theme/accent-color.js', import.meta.url), 'utf8');
-const accentStyles = readFileSync(new URL('../../src/viewer/theme/accent-color.css', import.meta.url), 'utf8');
-const imageToggleSource = readFileSync(new URL('../../src/viewer/theme/image-color-toggle.js', import.meta.url), 'utf8');
+const accentSource = readFileSync(new URL('../../src/viewer/theme/accent/index.js', import.meta.url), 'utf8');
+const accentStyles = readFileSync(new URL('../../src/viewer/theme/accent/index.css', import.meta.url), 'utf8');
+const imageToggleSource = readFileSync(new URL('../../src/viewer/theme/image-color/index.js', import.meta.url), 'utf8');
 
 test('theme color control is loaded with the existing theme module', () => {
-  assert.match(imageToggleSource, /import "\.\/accent-color\.js";/);
+  assert.match(imageToggleSource, /import "\.\.\/accent\/index\.js";/);
   assert.match(accentSource, /text\.textContent = "Theme color";/);
   assert.match(accentSource, /accentColorInput\.type = "color";/);
 });

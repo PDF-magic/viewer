@@ -3,13 +3,13 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const source = readFileSync(new URL('../../src/viewer/navigation/minimap/index.js', import.meta.url), 'utf8')
-  .replace(/^import \{ pdfDocumentSessionReady \} from "\.\.\/pdf-document-session\.js";\n/, '')
-  .replace(/^import \{[\s\S]*?\} from "\.\/minimap-cache\.js";\n/, '');
-const styles = readFileSync(new URL('../../src/viewer/navigation/minimap/index.css', import.meta.url), 'utf8');
-const viewerStyles = readFileSync(new URL('../../src/viewer/viewer.css', import.meta.url), 'utf8');
-const viewerSource = readFileSync(new URL('../../src/viewer/viewer.js', import.meta.url), 'utf8');
-const viewerMarkup = readFileSync(new URL('../../src/viewer.html', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../../../src/viewer/navigation/minimap/index.js', import.meta.url), 'utf8')
+  .replace(/^import \{ pdfDocumentSessionReady \} from "\.\.\/\.\.\/document\/session\.js";\n/, '')
+  .replace(/^import \{[\s\S]*?\} from "\.\/cache\.js";\n/, '');
+const styles = readFileSync(new URL('../../../src/viewer/navigation/minimap/index.css', import.meta.url), 'utf8');
+const viewerStyles = readFileSync(new URL('../../../src/viewer/viewer.css', import.meta.url), 'utf8');
+const viewerSource = readFileSync(new URL('../../../src/viewer/viewer.js', import.meta.url), 'utf8');
+const viewerMarkup = readFileSync(new URL('../../../src/viewer.html', import.meta.url), 'utf8');
 function fixture(count, height = 900, initialPreferences = {}) {
   const windowEvents = [];
   const windowListeners = {};
