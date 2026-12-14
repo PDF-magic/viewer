@@ -4,7 +4,7 @@ import test from "node:test";
 import {
   formatSelectionNotes, normalizeNoteQuote, notesStorageKey,
   resolveNoteOffsets, selectionNotesFilename,
-} from "../src/viewer/selection/notes/model.js";
+} from "../src/viewer/selection/selection-notes-model.js";
 
 test("notes are scoped by document fingerprint and normalize PDF whitespace", () => {
   assert.equal(notesStorageKey("a-fingerprint", "url"), "pdf-viewer-selection-notes:v1:a-fingerprint");
@@ -38,5 +38,5 @@ test("viewer exposes the note popover and export beside the minimap controls", (
   assert.match(html, /id="selection-note-actions"/);
   assert.match(html, /id="selection-note-editor"/);
   assert.ok(html.indexOf('id="export-selection-notes"') < html.indexOf('id="minimap-swap-side"'));
-  assert.match(html, /viewer\/selection\/notes\/index\.js/);
+  assert.match(html, /viewer\/selection\/selection-notes\.js/);
 });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { PRINT_DPI, printPageMetrics } from "../src/viewer/rendering/print.js";
+import { PRINT_DPI, printPageMetrics } from "../src/viewer/print-renderer.js";
 
 test("print pages render at 300 DPI while retaining PDF point width", () => {
   const metrics = printPageMetrics({ width: 612, height: 792 });

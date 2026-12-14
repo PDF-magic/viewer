@@ -31,7 +31,7 @@ test('MIME-handler consumers share one stream fetch and receive independent byte
   };
 
   try {
-    const { resolvePdfSource } = await import(`../src/viewer/document/source.js?test=${Date.now()}`);
+    const { resolvePdfSource } = await import(`../src/viewer/pdf-source.js?test=${Date.now()}`);
     const [viewerSource, minimapSource] = await Promise.all([
       resolvePdfSource(),
       resolvePdfSource(),

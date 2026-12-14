@@ -1,5 +1,5 @@
 :root {
-  --loading-image: url("../../assets/rainbow-dash-speedster.png");
+  --loading-image: url("../assets/rainbow-dash-speedster.png");
 }
 
 .status:not(.error) {

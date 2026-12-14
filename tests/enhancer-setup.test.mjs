@@ -5,7 +5,7 @@ import {
   shellQuote,
   makeInstallerScript,
   makeSetupZip,
-} from "../src/viewer/enhancement/setup-download.js";
+} from "../src/viewer/enhancer-setup-download.js";
 
 const extensionId = "abcdefghijklmnopabcdefghijklmnop";
 

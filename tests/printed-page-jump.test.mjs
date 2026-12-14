@@ -102,7 +102,7 @@ test("asterisk suffix requests printed labels rather than PDF page indices", () 
 test("standalone printed search defaults off, but * uses the ordinary field", () => {
   const html = readFileSync(new URL("../src/viewer.html", import.meta.url), "utf8");
   const css = readFileSync(new URL("../src/viewer/viewer.css", import.meta.url), "utf8");
-  const settings = readFileSync(new URL("../src/viewer/settings/controls.js", import.meta.url), "utf8");
+  const settings = readFileSync(new URL("../src/viewer/viewer-settings.js", import.meta.url), "utf8");
   const viewer = readFileSync(new URL("../src/viewer/viewer.js", import.meta.url), "utf8");
   const toolbar = readFileSync(new URL("../src/viewer/navigation/toolbar-layout.js", import.meta.url), "utf8");
   assert.match(html, /id="printed-page-jump"[^>]* hidden>/);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PagePreviews, PreviewCache } from "../src/viewer/rendering/previews.js";
+import { PagePreviews, PreviewCache } from "../src/viewer/page-previews.js";
 
 function deferred() {
   let resolve;

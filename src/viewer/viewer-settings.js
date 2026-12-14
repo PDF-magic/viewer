@@ -1,4 +1,4 @@
-import { referenceClicksEnabled } from "../navigation/clickable-reference-links.js";
+import { referenceClicksEnabled } from "./navigation/clickable-reference-links.js";
 const THEME_STORAGE_KEY = "pdf-viewer-theme";
 const SEC_COMMENT_DARK_MODE_KEY = "pdf-viewer-sec-comment-dark-mode";
 const CLICKABLE_REFERENCES_STORAGE_KEY = "pdf-viewer-clickable-references";

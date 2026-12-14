@@ -1,7 +1,7 @@
 import { selectionLines } from "./selection-lines.js";
 import { recoverSelectionGaps } from "./selection-gaps.js";
 import { trailingPunctuationOffsets, shouldIncludeTrailingPunctuation } from "./terminal-punctuation.js";
-import { regionPaths } from "../rendering/highlight-regions.js";
+import { regionPaths } from "../highlight-regions.js";
 
 const textLayers = new Map();
 let pointerDown = false;

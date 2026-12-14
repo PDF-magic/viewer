@@ -5,7 +5,7 @@ import vm from "node:vm";
 
 const detector = readFileSync(new URL("../src/content/plain-html-detection.js", import.meta.url), "utf8");
 const handler = readFileSync(new URL("../src/content/sec-comment.js", import.meta.url), "utf8");
-const settings = readFileSync(new URL("../src/viewer/settings/controls.js", import.meta.url), "utf8");
+const settings = readFileSync(new URL("../src/viewer/viewer-settings.js", import.meta.url), "utf8");
 const manifest = JSON.parse(readFileSync(new URL("../manifest.json", import.meta.url), "utf8"));
 const ctx=vm.createContext({ URL });
 vm.runInContext(detector,ctx);

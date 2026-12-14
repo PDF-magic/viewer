@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { regionPaths } from "../src/viewer/rendering/highlight-regions.js";
+import { regionPaths } from "../src/viewer/highlight-regions.js";
 
 test("rounded multiline highlights share one closed fill and outline", () => {
   const paths = regionPaths([

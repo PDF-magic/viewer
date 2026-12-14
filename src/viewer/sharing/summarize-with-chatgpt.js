@@ -1,5 +1,5 @@
-import { resolveDocumentReferenceUrl } from "../document/reference-url.js";
-import { pdfDocumentSessionReady } from "../document/session.js";
+import { resolveDocumentReferenceUrl } from "../document-reference-url.js";
+import { pdfDocumentSessionReady } from "../pdf-document-session.js";
 
 const summarizeButton = document.querySelector("#summarize-chatgpt");
 const STORAGE_PREFIX = "pdf-viewer-chatgpt-summary:";

@@ -1,6 +1,6 @@
 import { appendFootnotesForPage } from "./index.js";
 import { crossReferencedFootnotes } from "./cross-references.js";
-import { pdfDocumentSessionReady } from "../../document/session.js";
+import { pdfDocumentSessionReady } from "../../pdf-document-session.js";
 
 const openButton = document.querySelector("#cross-reference-notes");
 const dialog = document.querySelector("#cross-reference-dialog");

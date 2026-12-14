@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 
-import { doiFromPdfMetadata, doiResolverUrl } from "../src/viewer/document/metadata/doi.js";
+import { doiFromPdfMetadata, doiResolverUrl } from "../src/viewer/metadata-doi.js";
 
 function xmp(fields = {}) {
   return {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { formatMetadataDate, formatRelativeMetadataDate } from "../src/viewer/document/metadata/date.js";
+import { formatMetadataDate, formatRelativeMetadataDate } from "../src/viewer/metadata-date.js";
 
 test("formats PDF dates in UTC", () => {
   assert.equal(

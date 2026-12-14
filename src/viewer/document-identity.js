@@ -1,7 +1,7 @@
-import { formatMetadataDate, formatRelativeMetadataDate } from "./metadata/date.js";
-import { updatePdfFaviconForLocalSource } from "./favicon.js";
-import { pdfDocumentSessionReady } from "./session.js";
-import { pdfMetadataTitle } from "./metadata/title.js";
+import { formatMetadataDate, formatRelativeMetadataDate } from "./metadata-date.js";
+import { updatePdfFaviconForLocalSource } from "./local-file-favicon.js";
+import { pdfDocumentSessionReady } from "./pdf-document-session.js";
+import { pdfMetadataTitle } from "./pdf-metadata-title.js";
 
 const RELATIVE_DATES_KEY = "pdf-viewer-relative-dates";
 const relativeDatesToggle = document.querySelector("#relative-metadata-dates");

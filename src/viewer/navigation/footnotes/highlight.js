@@ -1,4 +1,4 @@
-import { createHighlightGroup, createHighlightLayer } from "../../rendering/highlight-regions.js";
+import { createHighlightGroup, createHighlightLayer } from "../../highlight-regions.js";
 import { selectionLines } from "../../selection/selection-lines.js";
 
 let activeRegions = [];
