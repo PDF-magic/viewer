@@ -1,7 +1,7 @@
-import { resolveDocumentReferenceUrl } from "./document-reference-url.js";
-import { resolvePdfSource } from "./pdf-source.js";
-import { pdfDocumentSessionReady } from "./pdf-document-session.js";
-import { downloadSetupZip } from "./enhancer-setup-download.js";
+import { resolveDocumentReferenceUrl } from "../document/reference-url.js";
+import { resolvePdfSource } from "../document/source.js";
+import { pdfDocumentSessionReady } from "../document/session.js";
+import { downloadSetupZip } from "./setup-download.js";
 
 const NATIVE_HOST = "org.pdfmagic.enhancer";
 const enhanceNav = document.querySelector("#enhance-nav");

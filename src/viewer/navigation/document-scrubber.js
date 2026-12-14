@@ -1,4 +1,4 @@
-import { pdfDocumentSessionReady } from "../pdf-document-session.js";
+import { pdfDocumentSessionReady } from "../document/session.js";
 import { appendFootnotesForPage } from "./footnotes/index.js";
 import { scrollToTarget } from "./footnotes/jump.js";
 

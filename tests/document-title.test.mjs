@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 
-import { metadataField, metadataValue, pdfMetadataTitle } from "../src/viewer/pdf-metadata-title.js";
+import { metadataField, metadataValue, pdfMetadataTitle } from "../src/viewer/document/metadata/title.js";
 
 function xmp(fields) {
   return { get(key) { return fields[key]; } };
@@ -68,7 +68,7 @@ test("document identity first uses the filename, then the embedded PDF title eve
     globalThis.chrome = {};
     globalThis.setInterval = () => 1;
 
-    const { publishPdfDocument } = await import("../src/viewer/pdf-document-session.js");
+    const { publishPdfDocument } = await import("../src/viewer/document/session.js");
     publishPdfDocument({
       getMetadata() {
         onMetadataRequested();
@@ -76,7 +76,7 @@ test("document identity first uses the filename, then the embedded PDF title eve
       },
     }, {});
 
-    const loadIdentity = import("../src/viewer/document-identity.js");
+    const loadIdentity = import("../src/viewer/document/identity.js");
     await metadataRequested;
     assert.equal(fakeDocument.title, "draft report.pdf");
 

@@ -1,4 +1,4 @@
-import { pdfDocumentSessionReady } from "../../pdf-document-session.js";
+import { pdfDocumentSessionReady } from "../../document/session.js";
 import { confirmedPrintedPageLabels, findPrintedPageCounter } from "../tabs/labels.js";
 
 function normalizeLabel(value) {

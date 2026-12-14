@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { localPdfFaviconUrl, updatePdfFaviconForLocalSource } from '../src/viewer/local-file-favicon.js';
+import { localPdfFaviconUrl, updatePdfFaviconForLocalSource } from '../src/viewer/document/favicon.js';
 
 function makeFavicon() {
   const attributes = { href: 'assets/luna-mark.png', type: 'image/png' };
@@ -26,11 +26,11 @@ test('local file PDFs use the extension-rooted sparkle favicon', () => {
 
 test('favicon URL resolves correctly for source and packaged extension paths', () => {
   assert.equal(
-    localPdfFaviconUrl('chrome-extension://example/src/viewer/local-file-favicon.js'),
+    localPdfFaviconUrl('chrome-extension://example/src/viewer/document/favicon.js'),
     'chrome-extension://example/src/assets/sparkle-favicon.svg',
   );
   assert.equal(
-    localPdfFaviconUrl('chrome-extension://example/viewer/local-file-favicon.js'),
+    localPdfFaviconUrl('chrome-extension://example/viewer/document/favicon.js'),
     'chrome-extension://example/assets/sparkle-favicon.svg',
   );
 });

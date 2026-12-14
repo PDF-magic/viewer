@@ -1,4 +1,4 @@
-import { pdfDocumentSessionReady } from "../pdf-document-session.js";
+import { pdfDocumentSessionReady } from "../document/session.js";
 import { imageCropPixels, imageRegionsFromCoordinates } from "./image-gallery-utils.js";
 
 const menu = document.querySelector("#tools-menu");

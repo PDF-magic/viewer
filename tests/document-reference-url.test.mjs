@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { referenceUrlFromPdfMetadata } from "../src/viewer/document-reference-url.js";
+import { referenceUrlFromPdfMetadata } from "../src/viewer/document/reference-url.js";
 
 test("prefers the XMP href tag over legacy document-info metadata", () => {
   assert.equal(

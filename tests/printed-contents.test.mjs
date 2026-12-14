@@ -76,7 +76,7 @@ test('embedded link overlap uses the installed PDF.js viewport API at every rota
 
 test('viewer wires printed contents buttons into ordinary page navigation', () => {
   const viewer = readFileSync(new URL('../src/viewer/viewer.js', import.meta.url), 'utf8');
-  const css = readFileSync(new URL('../src/viewer/annotation-layer.css', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../src/viewer/rendering/annotation-layer.css', import.meta.url), 'utf8');
   assert.match(viewer, /findPrintedContentsEntries\(textContent\.items, viewport\)/);
   assert.match(viewer, /contentsEntryHasEmbeddedLink\(entry, annotations, viewport\)/);
   assert.match(viewer, /goToPage\(targetPage\)/);

@@ -3,7 +3,7 @@ import {
   outlinedSectionHeadings,
   scanSectionReferencesForPage,
 } from "./references.js";
-import { pdfDocumentSessionReady } from "../../pdf-document-session.js";
+import { pdfDocumentSessionReady } from "../../document/session.js";
 
 const openButton = document.querySelector("#section-cross-reference-notes");
 const dialog = document.querySelector("#section-cross-reference-dialog");
