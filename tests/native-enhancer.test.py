@@ -369,6 +369,17 @@ raise SystemExit(host.main())
                          ["--force-ocr", "--ai-review", "--extract-model", "vision:latest",
                           "--review-model", "other:7b"])
         self.assertEqual(host.selected_models({"reviewModel": "other:7b"}), {"review_model": "other:7b"})
+        selected = host.selected_models({"extractModel": "vision:latest", "reviewModel": "other:7b",
+                                         "advancedReviewModel": "advanced:latest"})
+        self.assertEqual(selected, {"extract_model": "vision:latest", "review_model": "other:7b",
+                                    "advanced_review_model": "advanced:latest"})
+        self.assertEqual(host.enhancement_options("deep", **selected),
+                         ["--force-ocr", "--ai-review", "--extract-model", "vision:latest",
+                          "--review-model", "other:7b", "--advanced-review-model", "advanced:latest"])
+        with self.assertRaises(ValueError):
+            host.selected_models({"advancedReviewModel": "--force-ocr"})
+        with self.assertRaisesRegex(ValueError, "different"):
+            host.enhancement_options("deep", review_model="other:7b", advanced_review_model="other:7b")
         with self.assertRaises(ValueError):
             host.selected_models({"reviewModel": "--force-ocr"})
 

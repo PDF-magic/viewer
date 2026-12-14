@@ -10,14 +10,14 @@ const markup = readFileSync(new URL("../src/viewer.html", import.meta.url), "utf
 async function enhancerFixture(sendNativeMessage, pageNumber = "1", data = new Uint8Array([37, 80, 68, 70, 45]), sourceUrl = "https://example.com/source.pdf", documentOverrides = {}, setupOptions = {}) {
   const elements = new Map();
   const clickHandlers = new Map();
-  for (const id of ["enhance-nav", "enhance-pdf", "section-enhance-pdf", "section-popover", "section-toggle", "install-enhancer", "section-nav", "page-number", "toast", "enhance-progress", "enhance-progress-bar", "enhance-progress-label", "enhance-progress-percentage", "enhance-pause", "enhancer-setup-dialog", "enhancer-setup-form", "enhancer-setup-close", "enhancer-repository-url", "enhancer-checkout-path", "enhancer-setup-status", "open-enhancer-setup", "tools-menu", "tools-button", "enhance-error-notice", "enhance-error-message", "enhance-install-ollama", "enhance-copy-error", "enhance-dismiss-error", "enhancer-model-popover", "enhancer-model-form", "enhancer-extract-model", "enhancer-review-model", "enhancer-performance", "enhancer-model-status", "enhancer-model-start", "enhancer-model-refresh", "enhancer-model-download", "enhancer-model-name", "enhancer-model-close"]) {
+  for (const id of ["enhance-nav", "enhance-pdf", "section-enhance-pdf", "section-popover", "section-toggle", "install-enhancer", "section-nav", "page-number", "toast", "enhance-progress", "enhance-progress-bar", "enhance-progress-label", "enhance-progress-percentage", "enhance-pause", "enhancer-setup-dialog", "enhancer-setup-form", "enhancer-setup-close", "enhancer-repository-url", "enhancer-checkout-path", "enhancer-setup-status", "open-enhancer-setup", "tools-menu", "tools-button", "enhance-error-notice", "enhance-error-message", "enhance-install-ollama", "enhance-copy-error", "enhance-dismiss-error", "enhancer-model-popover", "enhancer-model-form", "enhancer-extract-model", "enhancer-review-model", "enhancer-advanced-review-model", "enhancer-review-routing-help", "enhancer-performance", "enhancer-model-status", "enhancer-model-start", "enhancer-model-refresh", "enhancer-model-download", "enhancer-model-name", "enhancer-model-close"]) {
     elements.set(`#${id}`, {
       hidden: id !== "enhance-pdf",
       title: "Enhance PDF",
       value: id === "page-number" ? "1" : "",
       setAttribute() {},
       removeAttribute() {},
-      addEventListener(type, handler) { if (type === "click") clickHandlers.set(id, handler); if (type === "submit") clickHandlers.set(id + ":submit", handler); },
+      addEventListener(type, handler) { if (type === "click") clickHandlers.set(id, handler); if (type === "submit") clickHandlers.set(id + ":submit", handler); if (type === "change") clickHandlers.set(id + ":change", handler); },
       showModal() { this.open = true; },
       showPopover() { this.open = true; },
       hidePopover() { this.open = false; },
@@ -56,7 +56,7 @@ async function enhancerFixture(sendNativeMessage, pageNumber = "1", data = new U
         Promise.resolve().then(async () => {
           try {
             if (message.action === "list-ollama-models") {
-              messageListener({ ok: true, models: ["gemma4:26b", "gemma4:31b", "sec-ocr-review:latest", "other:latest"],
+              messageListener({ ok: true, models: setupOptions.installedModels || ["gemma4:26b", "gemma4:31b", "sec-ocr-review:latest", "other:latest", "advanced:latest"],
                 defaultExtractModel: "PaddlePaddle/PaddleOCR-VL-1.8", defaultReviewModel: "gemma4:26b",
                 defaultAdvancedReviewModel: "gemma4:31b" });
             } else if (message.action === "enhance-pdf-pause") {
@@ -146,16 +146,20 @@ test("Enhance appears at the bottom of the sections menu and uses the same actio
   assert.ok(elements.get("#enhancer-extract-model").options.some(option => option.text === "PaddleOCR-VL 1.8"));
   assert.ok(elements.get("#enhancer-review-model").options.every(option => option.value !== "PaddlePaddle/PaddleOCR-VL-1.8"));
   assert.equal(elements.get("#enhancer-review-model").value, "gemma4:26b");
+  assert.equal(elements.get("#enhancer-advanced-review-model").value, "gemma4:31b");
+  assert.ok(elements.get("#enhancer-advanced-review-model").options.every(option => option.value !== "PaddlePaddle/PaddleOCR-VL-1.8"));
   assert.ok(elements.get("#enhancer-review-model").options.some(option => option.value === "gemma4:31b"));
   assert.equal(elements.get("#enhancer-performance").value, "background");
   elements.get("#enhancer-performance").value = "balanced";
   elements.get("#enhancer-review-model").value = "other:latest";
+  elements.get("#enhancer-advanced-review-model").value = "advanced:latest";
   await clickHandlers.get("enhancer-model-form:submit")({ preventDefault() {} });
   assert.equal(elements.get("#enhancer-model-popover").open, false);
   assert.equal(destinations.length, 2);
   const start = messages.filter(message => message.action === "enhance-pdf-start").at(-1);
   assert.equal(start.extractModel, "PaddlePaddle/PaddleOCR-VL-1.8");
   assert.equal(start.reviewModel, "other:latest");
+  assert.equal(start.advancedReviewModel, "advanced:latest");
   assert.equal(start.performanceProfile, "balanced");
   assert.equal(elements.get("#section-enhance-pdf").disabled, false);
 });
@@ -344,4 +348,32 @@ test("Pause and Resume preserve review progress and the pending enhancement resp
 test("old native hosts do not display an unsupported pause control", async () => {
   const { elements } = await enhancerFixture(async () => ({ ok: true, outputUrl: "file:///tmp/enhanced.pdf" }));
   assert.equal(elements.get("#enhance-pause").hidden, true);
+});
+
+
+test("Both review selections restore and validate independently of the Gemma defaults", async () => {
+  const { elements, clickHandlers } = await enhancerFixture(
+    async () => ({ ok: true, outputUrl: "file:///tmp/enhanced.pdf" }),
+    undefined, undefined, undefined, undefined, {
+      installedModels: ["other:latest", "advanced:latest"],
+      savedModels: { reviewModel: "other:latest", advancedReviewModel: "advanced:latest" },
+    },
+  );
+  await clickHandlers.get("enhance-pdf")();
+  const standard = elements.get("#enhancer-review-model");
+  const advanced = elements.get("#enhancer-advanced-review-model");
+  const start = elements.get("#enhancer-model-start");
+  assert.equal(standard.value, "other:latest");
+  assert.equal(advanced.value, "advanced:latest");
+  assert.equal(start.disabled, false);
+  advanced.value = standard.value;
+  clickHandlers.get("enhancer-advanced-review-model:change")();
+  assert.equal(start.disabled, true);
+  assert.match(elements.get("#enhancer-review-routing-help").textContent, /different/);
+  advanced.value = "";
+  clickHandlers.get("enhancer-advanced-review-model:change")();
+  assert.equal(start.disabled, true);
+  advanced.value = "advanced:latest";
+  clickHandlers.get("enhancer-advanced-review-model:change")();
+  assert.equal(start.disabled, false);
 });

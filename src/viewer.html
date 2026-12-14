@@ -214,8 +214,11 @@
       <form id="enhancer-model-form">
         <label for="enhancer-extract-model">OCR extraction model</label>
         <select id="enhancer-extract-model" required disabled></select>
-        <label for="enhancer-review-model">AI review model</label>
+        <label for="enhancer-review-model">Standard review model (easy pages)</label>
         <select id="enhancer-review-model" required disabled></select>
+        <label for="enhancer-advanced-review-model">Advanced review model (difficult pages)</label>
+        <select id="enhancer-advanced-review-model" required disabled></select>
+        <small id="enhancer-review-routing-help">Difficult or uncertain pages use the advanced model. Choose two different image-capable reviewers.</small>
         <label for="enhancer-performance">Enhancement performance</label>
         <select id="enhancer-performance">
           <option value="background" selected>Background — prioritize responsiveness</option>
