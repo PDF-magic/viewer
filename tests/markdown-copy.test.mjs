@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fontTraits, hasPdfWordGap, markdownFromRuns, markPdfTextStyles, selectionToMarkdown, installMarkdownCopy } from "../src/viewer/selection/markdown-copy.js";
-import { markdownTableFromRuns } from "../src/viewer/selection/markdown-table.js";
+import { fontTraits, hasPdfWordGap, markdownFromRuns, markPdfTextStyles, selectionToMarkdown, installMarkdownCopy } from "../src/viewer/selection/markdown/copy.js";
+import { markdownTableFromRuns } from "../src/viewer/selection/markdown/table.js";
 
 test("copies aligned scan data as a Markdown table and joins wrapped labels", () => {
   const run = (text, x, y, width) => ({ text, x, y, width, height: 8 });

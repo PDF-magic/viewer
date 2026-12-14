@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
-import { footnoteToMarkdown } from "../src/viewer/selection/markdown-copy.js";
+import { footnoteToMarkdown } from "../src/viewer/selection/markdown/copy.js";
 import { footnotesForPage } from "../src/viewer/navigation/footnotes/index.js";
 
 const source = readFileSync(

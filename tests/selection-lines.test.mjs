@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { selectionLines } from '../src/viewer/selection/selection-lines.js';
+import { selectionLines } from '../src/viewer/selection/lines.js';
 
 test('highlight padding expands connected lines without changing text bounds', () => {
   const rectangles = [

@@ -1,5 +1,5 @@
-import { repairCopiedRuns } from "./dehyphenate-copy.js";
-import { markdownTableFromRuns } from './markdown-table.js';
+import { repairCopiedRuns } from "./dehyphenate.js";
+import { markdownTableFromRuns } from './table.js';
 
 // PDF.js intentionally uses different fonts for selectable text and canvas
 // rendering. Read the original font metadata, not text-layer computed styles.

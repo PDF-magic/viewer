@@ -28,7 +28,7 @@ test('accent variable drives the viewer green treatment', () => {
   assert.match(accentStyles, /accent-color:\s*var\(--accent\)\s*!important/);
 });
 
-const selectionStyles = readFileSync(new URL('../src/viewer/selection/text-selection.css', import.meta.url), 'utf8');
+const selectionStyles = readFileSync(new URL('../src/viewer/selection/index.css', import.meta.url), 'utf8');
 const viewerStyles = readFileSync(new URL('../src/viewer/viewer.css', import.meta.url), 'utf8');
 
 test('selected text and highlight outlines follow the theme color', () => {

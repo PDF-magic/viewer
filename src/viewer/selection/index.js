@@ -1,5 +1,5 @@
-import { selectionLines } from "./selection-lines.js";
-import { recoverSelectionGaps } from "./selection-gaps.js";
+import { selectionLines } from "./lines.js";
+import { recoverSelectionGaps } from "./gaps.js";
 import { trailingPunctuationOffsets, shouldIncludeTrailingPunctuation } from "./terminal-punctuation.js";
 import { regionPaths } from "../highlight-regions.js";
 

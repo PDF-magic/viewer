@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { installMarkdownCopy } from '../src/viewer/selection/markdown-copy.js';
+import { installMarkdownCopy } from '../src/viewer/selection/markdown/copy.js';
 
 function setup({ execResult = true } = {}) {
   const handlers = new Map();

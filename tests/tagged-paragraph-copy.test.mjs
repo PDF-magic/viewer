@@ -3,8 +3,8 @@ import test from "node:test";
 import {
   markdownFromRuns, structureContentOrder, markPdfTextStructure,
   selectionToMarkdown, installMarkdownCopy,
-} from "../src/viewer/selection/markdown-copy.js";
-import { markdownTableFromRuns } from "../src/viewer/selection/markdown-table.js";
+} from "../src/viewer/selection/markdown/copy.js";
+import { markdownTableFromRuns } from "../src/viewer/selection/markdown/table.js";
 
 test('copies text-only tables using the PDF structure tree', () => {
   const row = (role, ids) => ({ role: 'TR', children: ids.map(id => ({ role, children: [{ type: 'content', id }] })) });

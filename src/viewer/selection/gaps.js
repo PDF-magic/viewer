@@ -1,4 +1,4 @@
-import { selectionLines } from "./selection-lines.js";
+import { selectionLines } from "./lines.js";
 
 function overlapsRow(rect, row) {
   return Math.min(rect.bottom, row.bottom) - Math.max(rect.top, row.top) >

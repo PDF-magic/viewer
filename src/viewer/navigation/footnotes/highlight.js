@@ -1,5 +1,5 @@
 import { createHighlightGroup, createHighlightLayer } from "../../highlight-regions.js";
-import { selectionLines } from "../../selection/selection-lines.js";
+import { selectionLines } from "../../selection/lines.js";
 
 let activeRegions = [];
 let activeSearchResult = false;

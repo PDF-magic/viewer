@@ -4,13 +4,13 @@ import test from "node:test";
 import {
   closestReadingRectangle,
   relativeReadingRectangle,
-} from "../src/viewer/selection/reading-return-cue.js";
+} from "../src/viewer/selection/reading-return/index.js";
 
 const source = readFileSync(
-  new URL("../src/viewer/selection/reading-return-cue.js", import.meta.url), "utf8",
+  new URL("../src/viewer/selection/reading-return/index.js", import.meta.url), "utf8",
 );
 const styles = readFileSync(
-  new URL("../src/viewer/selection/reading-return-cue.css", import.meta.url), "utf8",
+  new URL("../src/viewer/selection/reading-return/index.css", import.meta.url), "utf8",
 );
 const html = readFileSync(new URL("../src/viewer.html", import.meta.url), "utf8");
 
@@ -50,6 +50,6 @@ test("the reminder appears only after leaving the viewer and survives refocus", 
 test("the right-side pointer is separate from the existing search arrow", () => {
   assert.match(styles, /border-right: 9px solid/);
   assert.match(styles, /right: 7px/);
-  assert.match(html, /viewer\/selection\/reading-return-cue\.css/);
-  assert.match(html, /viewer\/selection\/reading-return-cue\.js/);
+  assert.match(html, /viewer\/selection\/reading-return\/index\.css/);
+  assert.match(html, /viewer\/selection\/reading-return\/index\.js/);
 });

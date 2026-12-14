@@ -1,4 +1,4 @@
-import { markdownFromRuns } from './markdown-copy.js';
+import { markdownFromRuns } from './markdown/copy.js';
 
 // PDFs position font runs rather than expose HTML paragraphs. Prefer the PDF
 // semantic blocks; otherwise identify nearby lines in one visual column.

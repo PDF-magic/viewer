@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { recoverSelectionGaps } from "../src/viewer/selection/selection-gaps.js";
-import { selectionLines } from "../src/viewer/selection/selection-lines.js";
+import { recoverSelectionGaps } from "../src/viewer/selection/gaps.js";
+import { selectionLines } from "../src/viewer/selection/lines.js";
 
 const box = (left, right, top, bottom) => ({ left, right, top, bottom });
 
