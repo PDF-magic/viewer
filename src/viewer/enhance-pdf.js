@@ -30,6 +30,7 @@ const modelRefresh = document.querySelector("#enhancer-model-refresh");
 const modelDownload = document.querySelector("#enhancer-model-download");
 const modelName = document.querySelector("#enhancer-model-name");
 let installedModels = [];
+let defaultAdvancedReviewModel = "";
 let modelsBusy = false;
 let preferredModels = {};
 const sectionNav = document.querySelector("#section-nav");
@@ -477,7 +478,8 @@ function modelRequest(message, onProgress = () => {}) {
 function syncModelControls() {
   extractModel.disabled = reviewModel.disabled = modelRefresh.disabled = modelDownload.disabled = modelName.disabled = modelsBusy;
   if (performanceSelect) performanceSelect.disabled = modelsBusy;
-  modelStart.disabled = modelsBusy || !installedModels.includes(extractModel.value) || !installedModels.includes(reviewModel.value);
+  modelStart.disabled = modelsBusy || !installedModels.includes(extractModel.value) || !installedModels.includes(reviewModel.value)
+    || (defaultAdvancedReviewModel !== "" && !installedModels.includes(defaultAdvancedReviewModel));
 }
 
 function fillModelSelect(select, wanted) {
@@ -496,12 +498,21 @@ async function refreshModels() {
     const result = await modelRequest({ action: "list-ollama-models" });
     installedModels = Array.isArray(result.models) ? result.models.filter(name => typeof name === "string") : [];
     fillModelSelect(extractModel, previous.extractModel || preferredModels.extractModel || result.defaultExtractModel);
-    fillModelSelect(reviewModel, previous.reviewModel || preferredModels.reviewModel || result.defaultReviewModel);
+    defaultAdvancedReviewModel = typeof result.defaultAdvancedReviewModel === "string" ? result.defaultAdvancedReviewModel : "";
+    const wantedReview = previous.reviewModel || preferredModels.reviewModel || result.defaultReviewModel;
+    fillModelSelect(reviewModel, wantedReview === "sec-ocr-review:latest" && result.defaultReviewModel === "pdfmagic-reviewer:latest"
+      ? result.defaultReviewModel : wantedReview);
     modelStatus.textContent = installedModels.length
       ? `${installedModels.length} installed model(s). Choose image-capable models for OCR.`
       : "No Ollama models found. Download a model below.";
+    const missingReviewers = [result.defaultReviewModel, defaultAdvancedReviewModel]
+      .filter(name => typeof name === "string" && name.startsWith("pdfmagic-reviewer") && !installedModels.includes(name));
+    if (missingReviewers.length) {
+      modelStatus.textContent = `Missing bundled reviewer(s): ${missingReviewers.join(", ")}. Run ./setup/ollama.sh in the Enhancer checkout, then refresh.`;
+    }
   } catch (error) {
     installedModels = [];
+    defaultAdvancedReviewModel = "";
     fillModelSelect(extractModel, "");
     fillModelSelect(reviewModel, "");
     const message = error?.message || "Unable to detect Ollama models";

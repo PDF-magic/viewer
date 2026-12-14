@@ -56,8 +56,9 @@ async function enhancerFixture(sendNativeMessage, pageNumber = "1", data = new U
         Promise.resolve().then(async () => {
           try {
             if (message.action === "list-ollama-models") {
-              messageListener({ ok: true, models: ["deepseek-ocr:latest", "sec-ocr-review:latest", "other:latest"],
-                defaultExtractModel: "deepseek-ocr:latest", defaultReviewModel: "sec-ocr-review:latest" });
+              messageListener({ ok: true, models: ["deepseek-ocr:latest", "pdfmagic-reviewer:latest", "pdfmagic-reviewer-advanced:latest", "other:latest"],
+                defaultExtractModel: "deepseek-ocr:latest", defaultReviewModel: "pdfmagic-reviewer:latest",
+                defaultAdvancedReviewModel: "pdfmagic-reviewer-advanced:latest" });
             } else if (message.action === "enhance-pdf-pause") {
               messageListener({ type: "enhancement-control", state: "paused" });
             } else if (message.action === "enhance-pdf-resume") {
@@ -141,7 +142,7 @@ test("Enhance appears at the bottom of the sections menu and uses the same actio
   assert.equal(elements.get("#enhancer-model-popover").open, true);
   assert.equal(destinations.length, 1);
   assert.equal(elements.get("#enhancer-extract-model").value, "deepseek-ocr:latest");
-  assert.equal(elements.get("#enhancer-review-model").value, "sec-ocr-review:latest");
+  assert.equal(elements.get("#enhancer-review-model").value, "pdfmagic-reviewer:latest");
   assert.equal(elements.get("#enhancer-performance").value, "background");
   elements.get("#enhancer-performance").value = "balanced";
   elements.get("#enhancer-review-model").value = "other:latest";
