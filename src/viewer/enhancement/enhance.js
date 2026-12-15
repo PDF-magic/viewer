@@ -152,9 +152,8 @@ function updateEnhancementProgress(stage, completed, total) {
     progressContainer.style.setProperty("--enhance-progress-position", `${percentage}%`);
     progressPercentage.textContent = `${percentage}%`;
     progressPercentage.hidden = false;
-    label = stage === "review"
-      ? `Enhancing · ${completed} of ${total} pages`
-      : label;
+    if (stage === "review") label = `Enhancing · ${completed} of ${total} pages`;
+    if (stage === "ocr") label = `Checking text and structure · ${completed} of ${total} pages`;
   } else {
     progressBar.removeAttribute("value");
     progressPercentage.hidden = true;

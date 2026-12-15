@@ -64,6 +64,10 @@ async function enhancerFixture(sendNativeMessage, pageNumber = "1", data = new U
             } else if (message.action === "enhance-pdf-resume") {
               messageListener({ type: "enhancement-control", state: "resumed" });
             } else if (["enhance-pdf", "enhance-pdf-finish"].includes(message.action)) {
+              if (setupOptions.onOcrProgress) {
+                messageListener({ type: "progress", stage: "ocr", completed: 88, total: 104 });
+                setupOptions.onOcrProgress(elements);
+              }
               if (setupOptions.onReviewReady) {
                 messageListener({ type: "progress", stage: "review", completed: 2, total: 4 });
                 messageListener({ type: "enhancement-control", state: "ready" });
@@ -259,7 +263,14 @@ test("OCR text layers use the text-preserving enhancement path", async () => {
 });
 
 test("progress events update the bar without consuming the final response", async () => {
-  const { progressSnapshots, elements, destinations } = await enhancerFixture(async () => ({ ok: true, outputUrl: "file:///tmp/enhanced.pdf" }));
+  const { progressSnapshots, elements, destinations } = await enhancerFixture(
+    async () => ({ ok: true, outputUrl: "file:///tmp/enhanced.pdf" }), "1", undefined, undefined, {}, {
+      onOcrProgress(elements) {
+        assert.equal(elements.get("#enhance-progress-label").textContent, "Checking text and structure · 88 of 104 pages");
+        assert.equal(elements.get("#enhance-progress-bar").value, 85);
+      },
+    },
+  );
   assert.deepEqual(progressSnapshots, [{ label: "Enhancing · 2 of 4 pages", value: 50, percentage: "50%", hidden: false }]);
   assert.equal(destinations.length, 1);
   assert.equal(elements.get("#enhance-progress").hidden, true);
