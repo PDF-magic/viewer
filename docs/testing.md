@@ -18,9 +18,9 @@ Every pull request and push to main runs distinct GitHub Actions checks:
 | Native host (Linux and macOS) | Python native messaging/installer tests, including concurrency and locking suite |
 | Packaging | Build output, PDF worker/assets, bundled stream support, manifest resources and extension artifact |
 
-JavaScript tests live in feature directories under `tests/`, shared fixtures remain in `tests/fixtures/`, and Python native-host tests live in `tests/native/`. Use hyphens rather than underscores in filenames; native tests follow the `*.test.py` convention.
+JavaScript tests live in feature directories under `tests/`, shared fixtures remain in `tests/fixtures/`, and Python native-host tests live in `tests/native/`. Use hyphens rather than underscores in descriptive filenames, with plain `.mjs` and `.py` extensions and no redundant test suffix.
 
-All *.test.mjs files must be owned by **exactly one** suite, enforced by the runner. Add each new test file explicitly to its corresponding feature in scripts/test-suites.mjs; otherwise quality and feature checks fail rather than silently skipping it.
+All `.mjs` files under `tests/` outside `tests/fixtures/` must be owned by **exactly one** suite, enforced by the runner. Add each new test file explicitly to its corresponding feature in scripts/test-suites.mjs; otherwise quality and feature checks fail rather than silently skipping it.
 
 ~~~sh
 npm install
@@ -29,7 +29,7 @@ npm run check:suites            # show counts and validate suite ownership
 npm run test:feature -- search  # run just one feature's tests
 npm run check:syntax            # verify JavaScript syntax across project
 npm run build && npm run check  # validate unpacked build, manifest and resources
-for test in tests/native/*.test.py; do
+for test in tests/native/*.py; do
   python3 "$test" -v || break
 done
 ~~~
