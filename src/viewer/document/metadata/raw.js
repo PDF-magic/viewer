@@ -1,4 +1,4 @@
-// Source metadata is shown separately from the viewer's formatted Sections.
+// Preserve source metadata separately from the viewer's formatted Sections for clipboard export.
 const DERIVED_KEYS = new Set([
   "PDFFormatVersion", "Language", "EncryptFilterName", "IsLinearized",
   "IsAcroFormPresent", "IsXFAPresent", "IsCollectionPresent", "IsSignaturesPresent"
@@ -34,33 +34,20 @@ export function rawMetadataSections(payload) {
   if (Object.keys(response).length) sections.push({ title: "PDF response metadata", text: serialize(response) });
   return sections;
 }
-export async function installRawMetadataViewer(pdfDocument, closeToolsMenu) {
-  const button = document.querySelector("#view-raw-metadata");
-  const dialog = document.querySelector("#raw-metadata-dialog");
-  const content = document.querySelector("#raw-metadata-content");
-  const close = document.querySelector("#raw-metadata-close");
-  if (!button || !dialog || !content || !close) return;
-  button.hidden = true;
-  let sections;
-  try { sections = rawMetadataSections(await pdfDocument.getMetadata()); } catch { return; }
-  if (!sections.length) return;
-  button.hidden = false;
-  button.addEventListener("click", () => {
-    closeToolsMenu();
-    const fragment = document.createDocumentFragment();
-    for (const { title, text } of sections) {
-      const section = document.createElement("section");
-      section.className = "raw-metadata-section";
-      const heading = document.createElement("h3");
-      heading.textContent = title;
-      const pre = document.createElement("pre");
-      pre.textContent = text; // Embedded metadata is never treated as HTML.
-      section.append(heading, pre);
-      fragment.append(section);
+export function installRawMetadataCopy(sections) {
+  const button = document.querySelector("#copy-raw-metadata");
+  const status = document.querySelector("#raw-metadata-status");
+  if (!button || !status) return;
+  button.hidden = sections.length === 0;
+  if (button.hidden) return;
+  const text = sections.map(({ title, text }) => title + "\n" + text).join("\n\n");
+  button.addEventListener("click", async () => {
+    status.textContent = "";
+    try {
+      await navigator.clipboard.writeText(text);
+      status.textContent = "Copied!";
+    } catch {
+      status.textContent = "Could not copy metadata.";
     }
-    content.replaceChildren(fragment);
-    dialog.showModal();
   });
-  close.addEventListener("click", () => dialog.close());
-  dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
 }
