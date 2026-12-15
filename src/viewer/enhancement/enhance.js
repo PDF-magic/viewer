@@ -58,7 +58,7 @@ let lastEnhancementStage = "preparing";
 let pendingSave;
 let controlPort;
 let pauseRequested = false;
-let reviewPaused = false;
+let enhancementPaused = false;
 let progressText = "";
 
 function isMissingNativeHost(message) {
@@ -107,15 +107,15 @@ setupForm.addEventListener("submit", async (event) => {
 function renderPauseState() {
   pauseButton.hidden = !controlPort;
   pauseButton.textContent = pauseRequested ? "Resume" : "Pause";
-  pauseButton.title = pauseRequested ? "Resume PDF enhancement" : "Pause after the current AI request";
-  progressLabel.textContent = reviewPaused
+  pauseButton.title = pauseRequested ? "Resume PDF enhancement" : "Pause after the current page";
+  progressLabel.textContent = enhancementPaused
     ? (pauseRequested ? "Paused · " : "Resuming… · ") + progressText
     : pauseRequested ? "Pausing… · " + progressText : progressText;
 }
 
 function resetPauseState() {
   controlPort = undefined;
-  pauseRequested = reviewPaused = false;
+  pauseRequested = enhancementPaused = false;
   renderPauseState();
 }
 
@@ -152,9 +152,8 @@ function updateEnhancementProgress(stage, completed, total) {
     progressContainer.style.setProperty("--enhance-progress-position", `${percentage}%`);
     progressPercentage.textContent = `${percentage}%`;
     progressPercentage.hidden = false;
-    label = stage === "review"
-      ? `Enhancing · ${completed} of ${total} pages`
-      : label;
+    if (stage === "review") label = `Enhancing · ${completed} of ${total} pages`;
+    if (stage === "ocr") label = `Checking text and structure · ${completed} of ${total} pages`;
   } else {
     progressBar.removeAttribute("value");
     progressPercentage.hidden = true;
@@ -188,9 +187,9 @@ async function requestEnhancement(sourceUrl, referenceUrl, useLocalPath, models)
       if (response.state === "ready") {
         controlPort = port;
       } else if (response.state === "paused") {
-        reviewPaused = true;
+        enhancementPaused = true;
       } else if (response.state === "resumed") {
-        reviewPaused = false;
+        enhancementPaused = false;
       } else if (response.state === "done") {
         resetPauseState();
       }

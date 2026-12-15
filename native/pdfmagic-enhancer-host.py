@@ -143,7 +143,7 @@ def serialized_enhancement(create, report, directory: Path) -> Path:
                     queued = True
                 time.sleep(0.25)
         try:
-            return create(report)
+            return create(report, slot.fileno())
         finally:
             fcntl.flock(slot, fcntl.LOCK_UN)
 
@@ -506,10 +506,12 @@ def stamp_source_url(output_path: Path, reference_url: str) -> None:
 
 
 def progress_from_log(line: str) -> dict[str, object] | None:
-    marker = re.search(r"PDF_MAGIC_PROGRESS (paddleocr|ocr|review|finalizing)(?: (\d+))?", line)
+    marker = re.fullmatch(r"PDF_MAGIC_PROGRESS (paddleocr|ocr|review|finalizing)(?: (\d+)(?:/(\d+))?)?", line.strip())
     if marker:
         event = {"type": "progress", "stage": marker[1]}
-        if marker[1] == "review" and marker[2]:
+        if marker[1] == "ocr" and marker[3]:
+            event.update(completed=int(marker[2]), total=int(marker[3]))
+        elif marker[1] in {"ocr", "review"} and marker[2]:
             event.update(completed=0, total=int(marker[2]))
         return event
     reviewed = re.search(r"Reviewed page (\d+)/(\d+)", line)
@@ -561,15 +563,20 @@ def read_pause_controls(fd: int, lease: Path, stop: threading.Event) -> None:
 
 
 def run_enhancer(command: list[str], progress: bool, report_progress=None, *, checkpoint: Path | None = None,
-                 performance: str = "background", pause_lease: Path | None = None) -> None:
+                 performance: str = "background", pause_lease: Path | None = None,
+                 slot_fd: int | None = None) -> None:
     environment = {**os.environ, "PYTHONUNBUFFERED": "1",
                    "PDF_MAGIC_PERFORMANCE": performance_profile(performance)}
     if checkpoint is not None:
         environment["PDF_MAGIC_REVIEW_CHECKPOINT"] = str(checkpoint)
     if pause_lease is not None:
         environment["PDF_MAGIC_PAUSE_LEASE"] = str(pause_lease)
+    # The shell keeps the enhancement slot until it exits even if the browser
+    # terminates this native host while OCR is still running.
+    pass_fds = () if slot_fd is None else (slot_fd,)
     if not progress and report_progress is None:
-        result = subprocess.run(command, stdout=sys.stderr, stderr=subprocess.PIPE, text=True, env=environment)
+        result = subprocess.run(command, stdout=sys.stderr, stderr=subprocess.PIPE, text=True, env=environment,
+                                pass_fds=pass_fds)
         if result.returncode:
             raise RuntimeError(result.stderr.strip()[-2000:] or f"PDF enhancement failed (exit {result.returncode})")
         return
@@ -589,7 +596,7 @@ def run_enhancer(command: list[str], progress: bool, report_progress=None, *, ch
             finish_controls()
 
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                          text=True, bufsize=1, env=environment) as process:
+                          text=True, bufsize=1, env=environment, pass_fds=pass_fds) as process:
         try:
             for line in process.stdout:
                 logs.append(line)
@@ -738,12 +745,12 @@ def enhance_pdf(
         checkpoint_hash = hashlib.sha256(f"{input_hash}:{cache_key}".encode()).hexdigest() if cache_key else input_hash
         checkpoint = jobs / f"{checkpoint_hash}.review-v{PIPELINE_VERSION}"
 
-        def create(report):
+        def create(report, slot_fd):
             ensure_ollama(report)
             output_path = unique_output(output_directory, safe_stem(source_url))
             run_enhancer(
                 ["/bin/bash", str(enhancer), str(input_path), str(output_path), *options],
-                progress, report_progress=report, checkpoint=checkpoint, performance=performance,
+                progress, report_progress=report, checkpoint=checkpoint, performance=performance, slot_fd=slot_fd,
                 **({"pause_lease": temporary_directory / "pause"} if pause_control and progress else {}),
             )
             report({"type": "progress", "stage": "finalizing"})

@@ -1,4 +1,5 @@
 import base64
+import fcntl
 import importlib.util
 import json
 from pathlib import Path
@@ -44,6 +45,61 @@ class NativeEnhancerTests(unittest.TestCase):
             host.run_enhancer(command, False, report_progress=events.append)
         start.assert_called_once_with()
         self.assertEqual(events, [{"type": "progress", "stage": "review", "completed": 4, "total": 10}])
+
+    def test_ocr_reports_the_total_and_each_completed_page(self):
+        command = [sys.executable, "-u", "-c",
+                   "print('PDF_MAGIC_PROGRESS ocr 104'); print('PDF_MAGIC_PROGRESS ocr 88/104')"]
+        events = []
+        host.run_enhancer(command, False, report_progress=events.append)
+        self.assertEqual(events, [
+            {"type": "progress", "stage": "ocr", "completed": 0, "total": 104},
+            {"type": "progress", "stage": "ocr", "completed": 88, "total": 104},
+        ])
+
+    def test_disconnected_host_leaves_the_slot_held_until_its_enhancer_exits(self):
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            ready = directory / "ready"
+            finish = directory / "finish"
+            owner_code = """
+import runpy, sys
+from pathlib import Path
+host = runpy.run_path(sys.argv[1])
+directory = Path(sys.argv[2])
+def create(report, slot_fd):
+    host['run_enhancer'](
+        ['/bin/bash', '-c', 'touch "$1"; while [ "$SECONDS" -lt 10 ] && [ ! -f "$2" ]; do sleep .05; done',
+         'enhancer', str(directory / 'ready'), str(directory / 'finish')],
+        True, report_progress=report, slot_fd=slot_fd,
+    )
+host['serialized_enhancement'](create, lambda event: None, directory)
+"""
+            owner = subprocess.Popen([sys.executable, "-c", owner_code, str(HOST), folder])
+            try:
+                deadline = time.monotonic() + 5
+                while not ready.exists() and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                self.assertTrue(ready.exists())
+                owner.terminate()
+                owner.wait(timeout=5)
+                with (directory / "enhancement-slot.lock").open("a") as slot:
+                    with self.assertRaises(BlockingIOError):
+                        fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            finally:
+                finish.touch()
+                if owner.poll() is None:
+                    owner.terminate()
+                    owner.wait(timeout=5)
+                with (directory / "enhancement-slot.lock").open("a") as slot:
+                    deadline = time.monotonic() + 5
+                    while True:
+                        try:
+                            fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                            break
+                        except BlockingIOError:
+                            if time.monotonic() >= deadline:
+                                self.fail("the exiting enhancer did not release its slot")
+                            time.sleep(0.05)
 
     def test_pause_controls_renew_and_release_the_job_lease(self):
         import os
@@ -126,7 +182,7 @@ spec = importlib.util.spec_from_file_location('host', {str(HOST)!r})
 host = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(host)
 directory = Path({folder!r})
-def create(report):
+def create(report, _slot_fd):
     with (directory / 'runs').open('a') as counter:
         counter.write('run\\n')
     report({{'type': 'progress', 'stage': 'review', 'completed': 1, 'total': 2}})
@@ -175,7 +231,7 @@ host.send_message({{'ok': True, 'outputUrl': result.as_uri()}})
             second = directory / "second.pdf"
             first.write_bytes(b"%PDF-1.7\\nfirst document")
             second.write_bytes(b"%PDF-1.7\\nsecond document")
-            bootstrap = f"""\nimport importlib.util, sys, time\nfrom pathlib import Path\nspec = importlib.util.spec_from_file_location('host', {str(HOST)!r})\nhost = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(host)\ndirectory = Path({folder!r})\nsource = Path(sys.argv[1])\ndef create(report):\n    name = source.stem\n    with (directory / 'timeline').open('a') as log:\n        log.write(f'start {{name}}\\n')\n    time.sleep(0.5)\n    output = directory / f'{{name}}-enhanced.pdf'\n    output.write_bytes(source.read_bytes() + b' enhanced')\n    with (directory / 'timeline').open('a') as log:\n        log.write(f'end {{name}}\\n')\n    return output\nresult = host.shared_enhancement(source, create, True, directory / 'jobs')\nhost.send_message({{'ok': True, 'outputUrl': result.as_uri()}})\n"""
+            bootstrap = f"""\nimport importlib.util, sys, time\nfrom pathlib import Path\nspec = importlib.util.spec_from_file_location('host', {str(HOST)!r})\nhost = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(host)\ndirectory = Path({folder!r})\nsource = Path(sys.argv[1])\ndef create(report, _slot_fd):\n    name = source.stem\n    with (directory / 'timeline').open('a') as log:\n        log.write(f'start {{name}}\\n')\n    time.sleep(0.5)\n    output = directory / f'{{name}}-enhanced.pdf'\n    output.write_bytes(source.read_bytes() + b' enhanced')\n    with (directory / 'timeline').open('a') as log:\n        log.write(f'end {{name}}\\n')\n    return output\nresult = host.shared_enhancement(source, create, True, directory / 'jobs')\nhost.send_message({{'ok': True, 'outputUrl': result.as_uri()}})\n"""
             processes = [
                 subprocess.Popen([sys.executable, "-c", bootstrap, str(source)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 for source in (first, second)
@@ -207,12 +263,12 @@ host.send_message({{'ok': True, 'outputUrl': result.as_uri()}})
             output = directory / "enhanced.pdf"
             source.write_bytes(b"original PDF")
             jobs = directory / "jobs"
-            def create(report):
+            def create(report, _slot_fd):
                 output.write_bytes(b"enhanced PDF")
                 return output
             with patch.object(host, "send_message"):
                 first = host.shared_enhancement(source, create, True, jobs)
-                def unexpected(report):
+                def unexpected(report, _slot_fd):
                     self.fail("a duplicate request started OCR")
                 self.assertEqual(host.shared_enhancement(source, unexpected, True, jobs), first)
                 self.assertEqual(host.shared_enhancement(output, unexpected, True, jobs), first)
@@ -229,7 +285,7 @@ host.send_message({{'ok': True, 'outputUrl': result.as_uri()}})
             jobs.mkdir()
             source.write_bytes(b"first PDF")
             host.write_job(jobs / (host.document_hash(source) + ".json"), {"status": "running"})
-            def create(report):
+            def create(report, _slot_fd):
                 output.write_bytes(source.read_bytes() + b" enhanced")
                 return output
             host.shared_enhancement(source, create, False, jobs)
@@ -242,11 +298,11 @@ host.send_message({{'ok': True, 'outputUrl': result.as_uri()}})
             directory = Path(folder)
             source = directory / "scan.pdf"
             source.write_bytes(b"PDF")
-            def fail(report):
+            def fail(report, _slot_fd):
                 raise RuntimeError("OCR failed")
             with self.assertRaisesRegex(RuntimeError, "OCR failed"):
                 host.shared_enhancement(source, fail, False, directory / "jobs")
-            def succeed(report):
+            def succeed(report, _slot_fd):
                 return source
             self.assertEqual(host.shared_enhancement(source, succeed, False, directory / "jobs"), source.resolve())
 
@@ -255,7 +311,7 @@ host.send_message({{'ok': True, 'outputUrl': result.as_uri()}})
             directory = Path(folder)
             source = directory / "scan.pdf"
             source.write_bytes(b"PDF")
-            def create(report):
+            def create(report, _slot_fd):
                 report({"type": "progress", "stage": "review", "completed": 1, "total": 1})
                 return source
             with patch.object(host, "send_message", side_effect=BrokenPipeError):
@@ -297,7 +353,7 @@ raise SystemExit(host.main())
                 frames.append(json.loads(result.stdout[offset + 4:offset + 4 + length]))
                 offset += 4 + length
             self.assertEqual(offset, len(result.stdout))
-            self.assertEqual(frames[0], {"type": "progress", "stage": "ocr"})
+            self.assertEqual(frames[0], {"type": "progress", "stage": "ocr", "completed": 0, "total": 2})
             self.assertIn({"type": "progress", "stage": "review", "completed": 1, "total": 2}, frames)
             self.assertTrue(frames[-1]["ok"])
             self.assertTrue(frames[-1]["outputUrl"].endswith("scan-enhanced-ocr.pdf"))
@@ -389,7 +445,7 @@ raise SystemExit(host.main())
             source = directory / "source.pdf"
             source.write_bytes(b"source")
             calls = []
-            def create(report):
+            def create(report, _slot_fd):
                 calls.append(len(calls))
                 output = directory / f"output-{len(calls)}.pdf"
                 output.write_bytes(f"enhanced {len(calls)}".encode())
