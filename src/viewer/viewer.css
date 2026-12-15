@@ -1152,7 +1152,29 @@ input {
   color: var(--text);
   box-shadow: 0 8px 28px rgb(0 0 0 / 20%);
 }
-.enhance-error-notice { border-color: #c43f3f; }
+.enhance-error-notice {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-color: #c43f3f;
+}
+.enhance-error-header {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.enhance-error-header .enhance-error-actions {
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.enhance-error-notice #enhance-error-message {
+  min-height: 0;
+  overflow-y: auto;
+  margin-bottom: 0;
+}
 .enhance-error-notice[hidden], .enhance-save-notice[hidden] { display: none; }
 .enhance-error-notice p, .enhance-save-notice p {
   margin: 8px 0 12px;
