@@ -93,10 +93,10 @@ test("document identity first uses the filename, then the embedded PDF title eve
 
 test("section metadata does not expose provenance or conflicting-source comparisons", () => {
   const source = readFileSync(new URL("../../src/viewer/viewer.js", import.meta.url), "utf8");
-  const renderer = source.slice(
-    source.indexOf("function renderPdfMetadata(entries) {"),
-    source.indexOf("async function getPdfMetadataDetails()"),
-  );
+  const start = source.indexOf("function renderPdfMetadata(");
+  const end = source.indexOf("async function getPdfMetadataDetails()", start);
+  assert.ok(start >= 0 && end > start, "metadata renderer must be present");
+  const renderer = source.slice(start, end);
   assert.match(renderer, /description\.textContent = value/);
   assert.doesNotMatch(renderer, /dataset\.source|Value from|metadata-conflict|XMP and PDF Info differ/);
 });
