@@ -68,10 +68,10 @@ async function enhancerFixture(sendNativeMessage, pageNumber = "1", data = new U
                 messageListener({ type: "progress", stage: "ocr", completed: 88, total: 104 });
                 setupOptions.onOcrProgress(elements);
               }
-              if (setupOptions.onReviewReady) {
-                messageListener({ type: "progress", stage: "review", completed: 2, total: 4 });
+              if (setupOptions.onPauseReady) {
+                messageListener({ type: "progress", stage: setupOptions.pauseStage, completed: 2, total: 4 });
                 messageListener({ type: "enhancement-control", state: "ready" });
-                await setupOptions.onReviewReady(elements, clickHandlers);
+                await setupOptions.onPauseReady(elements, clickHandlers);
                 messageListener({ type: "enhancement-control", state: "done" });
               }
               const response = await sendNativeMessage(message);
@@ -327,34 +327,37 @@ test("a denied local path retries with the loaded PDF and opens the copy saved b
 });
 
 
-test("Pause and Resume preserve review progress and the pending enhancement response", async () => {
-  const { elements, messages, destinations } = await enhancerFixture(
-    async () => ({ ok: true, outputUrl: "file:///tmp/enhanced.pdf" }),
-    "1", undefined, undefined, {}, {
-      async onReviewReady(elements, handlers) {
-        const pause = elements.get("#enhance-pause");
-        const label = elements.get("#enhance-progress-label");
-        assert.equal(pause.hidden, false);
-        assert.equal(pause.textContent, "Pause");
-        handlers.get("enhance-pause")();
-        assert.equal(pause.textContent, "Resume");
-        assert.match(label.textContent, /^Pausing/);
-        await Promise.resolve();
-        assert.match(label.textContent, /^Paused/);
-        assert.equal(elements.get("#enhance-progress-bar").value, 50);
-        handlers.get("enhance-pause")();
-        await Promise.resolve();
-        assert.equal(pause.textContent, "Pause");
-        assert.match(label.textContent, /^Enhancing/);
+for (const [stage, progressLabel] of [["ocr", "Checking text and structure"], ["review", "Enhancing"]]) {
+  test(`Pause and Resume preserve ${stage} progress and the pending enhancement response`, async () => {
+    const { elements, messages, destinations } = await enhancerFixture(
+      async () => ({ ok: true, outputUrl: "file:///tmp/enhanced.pdf" }),
+      "1", undefined, undefined, {}, {
+        pauseStage: stage,
+        async onPauseReady(elements, handlers) {
+          const pause = elements.get("#enhance-pause");
+          const label = elements.get("#enhance-progress-label");
+          assert.equal(pause.hidden, false);
+          assert.equal(pause.textContent, "Pause");
+          handlers.get("enhance-pause")();
+          assert.equal(pause.textContent, "Resume");
+          assert.match(label.textContent, /^Pausing/);
+          await Promise.resolve();
+          assert.match(label.textContent, /^Paused/);
+          assert.equal(elements.get("#enhance-progress-bar").value, 50);
+          handlers.get("enhance-pause")();
+          await Promise.resolve();
+          assert.equal(pause.textContent, "Pause");
+          assert.equal(label.textContent, `${progressLabel} · 2 of 4 pages`);
+        },
       },
-    },
-  );
-  assert.equal(messages[0].pauseControl, true);
-  assert.deepEqual(messages.filter(message => /enhance-pdf-(pause|resume)/.test(message.action)).map(message => message.action),
-    ["enhance-pdf-pause", "enhance-pdf-resume"]);
-  assert.equal(elements.get("#enhance-pause").hidden, true);
-  assert.equal(destinations.length, 1);
-});
+    );
+    assert.equal(messages[0].pauseControl, true);
+    assert.deepEqual(messages.filter(message => /enhance-pdf-(pause|resume)/.test(message.action)).map(message => message.action),
+      ["enhance-pdf-pause", "enhance-pdf-resume"]);
+    assert.equal(elements.get("#enhance-pause").hidden, true);
+    assert.equal(destinations.length, 1);
+  });
+}
 
 test("old native hosts do not display an unsupported pause control", async () => {
   const { elements } = await enhancerFixture(async () => ({ ok: true, outputUrl: "file:///tmp/enhanced.pdf" }));
