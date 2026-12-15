@@ -76,9 +76,24 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
-      - run: npm install --no-audit --no-fund
+      - run: python3 scripts/check-native-binaries.py
+      - name: Install malware scanner and refresh signatures
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clamav
+          sudo systemctl stop clamav-freshclam.service || true
+          sudo freshclam --stdout
+      - name: Install without lifecycle scripts and audit dependencies
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          npm audit --audit-level=high
+          npm audit signatures
+          clamscan --recursive --infected --max-filesize=1024M --max-scansize=1024M node_modules
+      - run: npm rebuild
       - run: npm run build
       - run: npm run check
+      - name: Scan extension before upload
+        run: clamscan --recursive --infected --max-filesize=1024M --max-scansize=1024M dist
       - name: Upload unpacked extension
         uses: actions/upload-artifact@v4
         with:
