@@ -64,7 +64,7 @@ jobs:
           python-version: "3.12"
       - name: Run native-host tests
         run: |
-          for test in tests/native/*.test.py; do
+          for test in tests/native/*.py; do
             python "$test" -v || exit $?
           done
 
