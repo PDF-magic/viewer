@@ -4,7 +4,7 @@ import { abandonPdfDocumentSession, publishPdfDocument } from "./document/sessio
 import { referenceUrlFromPdfMetadata, resolveDocumentReferenceUrl } from "./document/reference-url.js";
 import { pdfTextFragmentFromUrl, pdfTextFragmentUrl } from "./sharing/text-fragment.js";
 import { metadataField, pdfMetadataTitle } from "./document/metadata/title.js";
-import { installRawMetadataViewer } from "./document/metadata/raw.js";
+import { installRawMetadataCopy, rawMetadataSections } from "./document/metadata/raw.js";
 import { doiFromPdfMetadata, doiResolverUrl } from "./document/metadata/doi.js";
 import { resolvePdfSource } from "./document/source.js";
 import { readResumedPage, saveResumedPage } from "./document/resume.js";
@@ -55,6 +55,7 @@ const sectionToggle = document.querySelector("#section-toggle");
 const sectionPopover = document.querySelector("#section-popover");
 const sectionDocumentTitle = document.querySelector("#section-document-title");
 const sectionList = document.querySelector("#section-list");
+const sectionOutlineTitle = document.querySelector("#section-outline-title");
 const sectionBookmarkToggle = document.querySelector("#section-bookmark-toggle");
 const sectionMetadata = document.querySelector("#section-metadata");
 const sectionMetadataList = document.querySelector("#section-metadata-list");
@@ -578,7 +579,7 @@ sectionBookmarkToggle?.addEventListener("click", () => {
   renderSectionOutline();
 });
 
-function renderPdfMetadata(entries) {
+function renderPdfMetadata(entries, rawSections) {
   const fragment = document.createDocumentFragment();
   for (const { label, value } of entries) {
     const row = document.createElement("div");
@@ -602,12 +603,14 @@ function renderPdfMetadata(entries) {
     fragment.append(row);
   }
   sectionMetadataList.replaceChildren(fragment);
-  sectionMetadata.hidden = entries.length === 0;
+  installRawMetadataCopy(rawSections);
+  sectionMetadata.hidden = entries.length === 0 && rawSections.length === 0;
 }
 
 async function getPdfMetadataDetails() {
   try {
-    const { info, metadata } = await pdfDocument.getMetadata();
+    const payload = await pdfDocument.getMetadata();
+    const { info, metadata } = payload;
     const title = pdfMetadataTitle(info, metadata);
     const entries = PDF_METADATA_FIELDS.map(([label, infoKey, xmpKey]) => ({
       label,
@@ -617,15 +620,26 @@ async function getPdfMetadataDetails() {
     if (href) entries.push({ label: "href", value: href });
     const doi = doiFromPdfMetadata(info, metadata);
     if (doi) entries.push({ label: "DOI", value: doi });
-    return { title, entries };
+    return { title, entries, rawSections: rawMetadataSections(payload) };
   } catch {
-    return { title: "", entries: [] };
+    return { title: "", entries: [], rawSections: [] };
   }
 }
 
 async function initializeSectionNavigation() {
-  let outline;
+  const { title: metadataTitle, entries: metadataEntries, rawSections } = await getPdfMetadataDetails();
+  if (metadataTitle) {
+    sectionDocumentTitle.textContent = metadataTitle;
+    sectionDocumentTitle.hidden = false;
+  }
+  renderPdfMetadata(metadataEntries, rawSections);
 
+  // Metadata is available even when the PDF has no usable bookmarks.
+  sectionOutlineTitle.hidden = true;
+  sectionList.hidden = true;
+  if (!sectionMetadata.hidden) sectionNav.hidden = false;
+
+  let outline;
   try {
     outline = await pdfDocument.getOutline();
   } catch {
@@ -654,13 +668,8 @@ async function initializeSectionNavigation() {
   sectionBookmarkToggle.hidden = hiddenBookmarkCount === 0;
   if (!sectionFilteredOutline.length) return;
 
-  const { title: metadataTitle, entries: metadataEntries } = await getPdfMetadataDetails();
-  if (metadataTitle) {
-    sectionDocumentTitle.textContent = metadataTitle;
-    sectionDocumentTitle.hidden = false;
-  }
-  renderPdfMetadata(metadataEntries);
-
+  sectionOutlineTitle.hidden = false;
+  sectionList.hidden = false;
   renderSectionOutline();
   sectionNav.hidden = false;
 }
@@ -1446,7 +1455,6 @@ function bindControls() {
 
   rotateLeftButton.addEventListener("click", () => void rotatePages(-90));
   rotateRightButton.addEventListener("click", () => void rotatePages(90));
-  void installRawMetadataViewer(pdfDocument, () => setToolsMenuOpen(false));
   printButton.addEventListener("click", () => void printPdf());
   downloadButton.addEventListener("click", () => void downloadPdf());
 
