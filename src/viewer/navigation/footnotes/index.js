@@ -357,6 +357,42 @@ function scannedHangingNotes(column, viewport, expectedNumber) {
   });
 }
 
+// A raster OCR layer can flatten a raised body reference into a prose
+// span and misread a small citation label as part of the introductory "See".
+// Require both independent shapes in the same column, plus a close, wrapped
+// citation, rather than treating every capital-letter suffix as a reference.
+function scannedSeeCitation(column, viewport, typicalHeight, items, notes) {
+  const { entries } = column;
+  const candidates = [];
+  for (const entry of entries) {
+    if (entry.yRatio < 0.8 || entry.yRatio >= 0.94 ||
+        entry.height > typicalHeight * 0.8 || !/^[17Il]S\s+e\s+e$/i.test(entry.text)) continue;
+    const body = entries.find(other => other.x > entry.x && other.x - entry.x <= entry.height * 4 &&
+      Math.abs(other.y - entry.y) < entry.height * 0.35 &&
+      Math.abs(other.height - entry.height) < entry.height * 0.12 &&
+      /^(?:securities|exchange|investment|commission|release|act|order|report)\b/i.test(other.text));
+    if (!body) continue;
+    const continuation = entries.find(other => other.y - entry.y > entry.height * 0.75 &&
+      other.y - entry.y <= entry.height * 1.75 && other.x <= entry.x + 2 &&
+      entry.x - other.x <= entry.height * 3 && Math.abs(other.height - entry.height) < entry.height * 0.12 &&
+      /^\(?[A-Za-z]/.test(other.text));
+    if (!continuation) continue;
+    const refs = entries.filter(other => other.yRatio > 0.08 && other.yRatio < 0.75 &&
+      other.height >= entry.height / 0.8).flatMap(other =>
+      [...other.item.str.matchAll(/[a-z]{3,}\.([1-9]\d?)(?=[A-Z][a-z])/g)].map(match => ({
+        number: Number(match[1]), itemIndex: items.indexOf(other.item),
+        start: match.index + match[0].length - match[1].length,
+        end: match.index + match[0].length,
+      })));
+    if (refs.length !== 1 || notes.some(note => note.number === refs[0].number)) continue;
+    candidates.push({ number: refs[0].number, xRatio: entry.xRatio, yRatio: entry.yRatio,
+      label: entry.text, baseline: entry.y, inferredMarker: entry.text, recoveredLeadIn: "See ",
+      recoveredReference: refs[0], markerGlyphLength: 1, scannedSmallBlock: true,
+      textHeight: entry.height, columnIndex: column.index, columnLeft: column.left, columnRight: column.right });
+  }
+  return candidates.length === 1 ? candidates : [];
+}
+
 // Detect and collect each column independently, then traverse columns left to right.
 export function footnotesForPage(items, viewport, pageNumber, rules = [], referenceContext, expectedNumber) {
   const result = [];
@@ -483,6 +519,9 @@ export function footnotesForPage(items, viewport, pageNumber, rules = [], refere
 
     const scannedNotes = layout.length === 1 ? scannedHangingNotes(column, viewport, expectedNumber) : [];
     if (scannedNotes.length) notes.splice(0, notes.length, ...scannedNotes.map(note => ({ ...note, pageNumber })));
+    if (!column.rules.length && layout.length > 1) {
+      notes.push(...scannedSeeCitation(column, viewport, typicalHeight, items, notes).map(note => ({ ...note, pageNumber })));
+    }
     notes.sort((a, b) => a.yRatio - b.yRatio);
     for (const [index, note] of notes.entries()) {
       const next = notes[index + 1];
@@ -513,7 +552,7 @@ export function footnotesForPage(items, viewport, pageNumber, rules = [], refere
           entry.text === note.inferredMarker && Math.abs(entry.y - note.baseline) <= note.textHeight * 0.8));
       const highlightedEntries = marker && !textEntries.includes(marker) ? [marker, ...textEntries] : textEntries;
       if (text.length >= 3) {
-        let fullText = text;
+        let fullText = (note.recoveredLeadIn || "") + text;
         let regions = highlightRegions(highlightedEntries, viewport, pageNumber);
         // PDF.js can assign larger text heights to wrapped lines. Repair a
         // truncated final note without crossing the page counter or next note.
