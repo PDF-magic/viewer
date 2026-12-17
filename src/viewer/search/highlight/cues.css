@@ -1,6 +1,24 @@
+:root {
+  --active-search-fill: rgb(223 191 255 / 65%);
+  --active-search-outline: #f1dbff;
+  --active-search-arrow: #a5edff;
+}
+
+:root[data-theme="light"] {
+  --active-search-fill: rgb(166 110 223 / 32%);
+  --active-search-outline: #67438d;
+  --active-search-arrow: #39718c;
+}
+
+.search-highlight-group.search-highlight-active .highlight-region-fill,
+.footnote-search-result .highlight-region-fill {
+  fill: var(--active-search-fill);
+}
+
 .search-highlight-group.search-highlight-active .highlight-region-outline,
 .footnote-search-result .highlight-region-outline {
-  stroke: rgb(255 179 0 / 95%);
+  stroke: var(--active-search-outline);
+  stroke-width: 2px;
 }
 
 .search-line-arrow {
@@ -11,7 +29,7 @@
   height: 0;
   border-top: 5px solid transparent;
   border-bottom: 5px solid transparent;
-  border-left: 8px solid rgb(255 179 0 / 95%);
+  border-left: 8px solid var(--active-search-arrow);
   filter: drop-shadow(0 0 2px rgb(0 0 0 / 55%));
   pointer-events: none;
   transform: translateY(-50%);
