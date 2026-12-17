@@ -118,10 +118,16 @@ export function findWrittenUrlReferences(items = []) {
 
 export function findClickableReferences(items, { pageCount, sectionTargets = new Map(), viewport } = {}) {
   const matches = [];
-  // Index confirmed note labels so ordinary body numbers remain selectable.
-  const labels = new Map((viewport ? footnotesForPage(items || [], viewport, 1) : [])
-    .filter(note => note.markerItemIndex >= 0)
+  // Footnote geometry compares PDF.js's unscaled font metrics with item
+  // coordinates. Use document units for recognition at every zoom; rendered
+  // DOM ranges below still determine the clickable overlays' screen positions.
+  const noteViewport = viewport && Number.isFinite(viewport.scale) && viewport.scale !== 1 &&
+    typeof viewport.clone === "function" ? viewport.clone({ scale: 1 }) : viewport;
+  const notes = noteViewport ? footnotesForPage(items || [], noteViewport, 1) : [];
+  const labels = new Map(notes.filter(note => note.markerItemIndex >= 0)
     .map(note => [note.markerItemIndex, note]));
+  const recovered = new Map(notes.filter(note => note.recoveredReference)
+    .map(note => [note.recoveredReference.itemIndex, note.recoveredReference]));
   const urlReferencesByItem = new Map();
   for (const url of findWrittenUrlReferences(items)) {
     if (!urlReferencesByItem.has(url.itemIndex)) urlReferencesByItem.set(url.itemIndex, []);
@@ -135,6 +141,14 @@ export function findClickableReferences(items, { pageCount, sectionTargets = new
     const label = note && content.match(/^\s*(?:\[\s*\d+\s*\]|\(\s*\d+\s*\)|\d+[.)]?)(?=\s|$)/);
     if (label) candidates.push({ itemIndex, start: 0, end: label[0].length,
       kind: "footnote", number: note.number });
+    if (!label && note?.markerGlyphLength) {
+      const start = content.length - content.trimStart().length;
+      candidates.push({ itemIndex, start, end: start + note.markerGlyphLength,
+        kind: "footnote", number: note.number });
+    }
+    if (recovered.has(itemIndex)) {
+      candidates.push({ kind: "footnote", ...recovered.get(itemIndex) });
+    }
 
     for (const match of content.matchAll(FOOTNOTE_REFERENCE)) {
       const number = Number(match[1]);

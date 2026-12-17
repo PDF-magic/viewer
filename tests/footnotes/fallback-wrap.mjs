@@ -59,3 +59,37 @@ test("indexed footnote recovers wrapped lines with different PDF text heights", 
   assert.ok(note.highlightRegions.length >= 3);
   assert.doesNotMatch(note.text, /representative paragraph/);
 });
+
+test("Federal Register page 133 links OCR-flattened note 7 to its printed citation", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { footnotesForPage } = await import("../../src/viewer/navigation/footnotes/index.js");
+  const { findClickableReferences } = await import("../../src/viewer/navigation/clickable-reference-links.js");
+  const { width, height, items } = JSON.parse(await readFile(
+    new URL("../fixtures/footnotes/federal-register-1982-page-133.json", import.meta.url), "utf8"));
+  function atScale(scale) {
+    return {
+      width: width * scale,
+      height: height * scale,
+      scale,
+      clone: ({ scale: next }) => atScale(next),
+      convertToViewportPoint: (x, y) => [x * scale, (height - y) * scale],
+    };
+  }
+  const viewport = atScale(1);
+  const note = footnotesForPage(items, viewport, 133).find(item => item.number === 7);
+  assert.equal(note.columnIndex, 1, "note belongs to the middle print column");
+  assert.match(note.text, /^See Securities Exchange Act Release No\. 18397 \(January 7,1982\), 47 FR \d+\.$/);
+  assert.ok(note.highlightRegions.length > 1);
+  assert.ok(note.highlightRegions.every(region => region.pageNumber === 133));
+  for (const scale of [0.67, 0.8, 1, 1.7, 2]) {
+    const links = findClickableReferences(items, { pageCount: 200, viewport: atScale(scale) })
+      .filter(ref => ref.kind === "footnote" && ref.number === 7);
+    assert.deepEqual(links.map(ref => items[ref.itemIndex].str.slice(ref.start, ref.end)),
+      ["7", "1"], `both links remain available at viewport scale ${scale}`);
+  }
+
+  const ambiguous = items.map(item => item.str.includes("criteria.7In")
+    ? { ...item, str: item.str + " compare.6Some other source" } : item);
+  assert.ok(!footnotesForPage(ambiguous, viewport, 133).some(item => item.number === 7),
+    "do not guess when missing definition labels cannot be associated uniquely");
+});
