@@ -39,7 +39,7 @@ async function metadataReferenceUrl() {
   }
 }
 
-async function runtimeOriginalUrl() {
+export async function resolveOriginalPdfUrl() {
   if (globalThis.chrome?.mimeHandler?.getStreamInfo) {
     try {
       const streamInfo = await chrome.mimeHandler.getStreamInfo();
@@ -55,5 +55,5 @@ async function runtimeOriginalUrl() {
 }
 
 export async function resolveDocumentReferenceUrl() {
-  return (await metadataReferenceUrl()) || (await runtimeOriginalUrl());
+  return (await metadataReferenceUrl()) || (await resolveOriginalPdfUrl());
 }

@@ -317,7 +317,8 @@ async function submitPendingSummary() {
       port = pdf.port;
       await attachPdf(pdf.file);
     }
-    showHandoffStatus(payload.attachmentRequired ? "PDF attached. Preparing summary…" : "Preparing summary in existing conversation…");
+    showHandoffStatus(payload.attachmentRequired ? "PDF attached. Preparing summary…" :
+      payload.sourceType === "url" ? "Preparing PDF link summary…" : "Preparing summary in existing conversation…");
     const sendButton = await waitFor(() => {
       const current = findComposer();
       if (!current) return null;
