@@ -1,4 +1,4 @@
-import { hasPageSizedImage } from "../theme/scanned-page-images.js";
+import { isScannedTextPage } from "../theme/scanned-page-images.js";
 
 const PREVIEW_WIDTH = 768;
 const MAX_PREVIEW_PIXELS = 1024 * 1024;
@@ -249,7 +249,7 @@ export class PagePreviews {
         await page.render({ canvasContext: canvas.getContext("2d", { alpha: false }), viewport, recordImages: true }).promise;
         if (this.stopped || generation !== this.generation) return;
         const imageCoordinates = page.imageCoordinates;
-        if (this.createImageOverlay && imageCoordinates?.length && !hasPageSizedImage(imageCoordinates)) {
+        if (this.createImageOverlay && imageCoordinates?.length && !isScannedTextPage(imageCoordinates, canvas)) {
           overlay = this.createImageOverlay(canvas, viewport, imageCoordinates);
         }
         const blob = await encodeCanvas(canvas, overlay ? this.targetBytes / 2 : this.targetBytes, this.createCanvas);

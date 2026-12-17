@@ -15,7 +15,7 @@ import { installParagraphDoubleClick } from "./selection/paragraph-double-click.
 import { highlightTextLayer, registerSearchText } from "./search/highlight/index.js";
 import { normalizeSearchText } from "./search/text/index.js";
 import { PagePreviews } from "./rendering/previews.js";
-import { hasPageSizedImage } from "./theme/scanned-page-images.js";
+import { isScannedTextPage } from "./theme/scanned-page-images.js";
 import { preparePrintDocument } from "./rendering/print.js";
 import { highlightFootnote, renderFootnoteHighlight } from "./navigation/footnotes/highlight.js";
 import { findPrintedContentsEntries, resolvePrintedContentsPage, contentsEntryHasEmbeddedLink } from "./navigation/printed/contents.js";
@@ -881,7 +881,7 @@ async function renderPageNow(pageNumber) {
   }
 
   let imageOverlay;
-  if (imageCoordinates?.length && !hasPageSizedImage(imageCoordinates)) {
+  if (imageCoordinates?.length && !isScannedTextPage(imageCoordinates, canvas)) {
     imageOverlay = createImageOverlayCanvas(canvas, viewport, imageCoordinates);
   }
 
