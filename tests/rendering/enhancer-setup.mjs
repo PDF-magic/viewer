@@ -67,3 +67,43 @@ test("ZIP contains user-runnable macOS script, shell script, and instructions", 
   }
   assert.deepEqual(names, ["Install PDF Magic.command", "Install PDF Magic.sh", "README.txt"]);
 });
+
+test("PDF read-aloud passages remain bounded and preserve extracted text order", async () => {
+  const { pdfSpeechPassages, restoredSpeechPosition } = await import("../../src/viewer/speech/passages.js");
+  const first = "Contrary to the ending, we begin." + " repeat".repeat(35) + ".";
+  const passages = pdfSpeechPassages([{ str: first }, { str: "Next page section." }]);
+  assert.ok(passages.every(value => value.length <= 150));
+  assert.ok(passages.join(" ").startsWith("Contrary to the ending, we begin."));
+  assert.ok(passages.at(-1).endsWith("Next page section."));
+  assert.deepEqual(pdfSpeechPassages([{ str: " " }]), []);
+  assert.deepEqual(restoredSpeechPosition({ page: 2, index: 3, second: 1.25 }, 4),
+    { page: 2, index: 3, second: 1.25 });
+  assert.equal(restoredSpeechPosition({ page: 8, index: 0, second: 0 }, 4), null);
+});
+
+test("native speech uses bounded stdin and emits a browser-playable WAV", { skip: process.platform === "win32" }, async () => {
+  const { spawnSync } = await import("node:child_process");
+  const fixture = `
+import base64, runpy, struct
+from types import SimpleNamespace
+from unittest.mock import patch
+namespace = runpy.run_path("native/pdfmagic-enhancer-host.py")
+audio = b"RIFF" + struct.pack("<I", 0xffffffff) + b"WAVEfmt " + struct.pack("<I", 16) + b"\\0"*16 + b"data" + struct.pack("<I", 0xffffffff) + b"\\1"*4
+with patch("shutil.which", return_value="/test/espeak-ng"), patch("subprocess.run", return_value=SimpleNamespace(stdout=audio)) as run:
+    result = namespace["local_speech"]({"text":"Example paragraph."})
+    args, kwargs = run.call_args
+    assert args[0] == ["/test/espeak-ng", "--stdout", "--stdin", "-s", "185"]
+    assert kwargs["input"] == b"Example paragraph." and kwargs["timeout"] == 15
+    out = base64.b64decode(result["audio"])
+    assert struct.unpack_from("<I", out, 4)[0] == len(out) - 8
+    assert struct.unpack_from("<I", out, 40)[0] == 4
+    try:
+        namespace["local_speech"]({"text":"x"*161})
+        raise AssertionError("oversized passages must fail")
+    except ValueError:
+        pass
+    assert run.call_count == 1
+`;
+  const run = spawnSync("python3", ["-c", fixture], { encoding: "utf8", timeout: 10000 });
+  assert.equal(run.status, 0, run.stderr);
+});

@@ -1,0 +1,21 @@
+.pdf-speech {
+  position: relative;
+  align-self: center;
+}
+.pdf-speech summary { cursor: pointer; padding: 4px 8px; }
+.pdf-speech-panel {
+  position: absolute;
+  top: 100%;
+  inset-inline-end: 0;
+  z-index: 12;
+  width: min(24rem, 85vw);
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--toolbar-bg);
+}
+.pdf-speech-panel blockquote { margin: 0 0 8px; padding-inline-start: 8px; border-inline-start: 2px solid var(--accent); }
+.pdf-speech-buttons { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.pdf-speech audio { width: 100%; margin-top: 8px; }
+.page.pdf-speech-reading-page { outline: 2px solid var(--accent); outline-offset: 2px; }

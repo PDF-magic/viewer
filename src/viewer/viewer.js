@@ -1427,6 +1427,7 @@ function bindControls() {
   window.addEventListener("pdf-viewer-toast", (event) => {
     if (typeof event.detail?.message === "string") showToast(event.detail.message);
   });
+  window.addEventListener("pdf-viewer-speech-page", (event) => goToPage(event.detail.pageNumber, "auto"));
   window.addEventListener("pdf-viewer-footnote-jump", (event) => goToFootnote(event.detail));
   window.addEventListener("pdf-viewer-section-cross-reference-target", (event) => {
     highlightFootnote({ highlightRegions: [] }, pageElements, rotation);

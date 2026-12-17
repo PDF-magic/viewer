@@ -843,6 +843,32 @@ def stamp_mode() -> int:
     return 0
 
 
+def local_speech(message: dict[str, object]) -> dict[str, object]:
+    """Synthesize a bounded passage locally; PDF text is passed only on stdin."""
+    text = message.get("text")
+    if not isinstance(text, str) or not text.strip() or len(text) > 160 or "\x00" in text:
+        raise ValueError("Local speech requires a passage of 1–160 characters.")
+    engine = shutil.which("espeak-ng") or shutil.which("espeak")
+    if not engine:
+        raise FileNotFoundError("Install eSpeak NG locally, then retry playback.")
+    result = subprocess.run([engine, "--stdout", "--stdin", "-s", "185"],
+                            input=text.encode("utf-8"), capture_output=True, timeout=15, check=True)
+    audio = result.stdout
+    if len(audio) < 44 or len(audio) > 720_000 or audio[:4] != b"RIFF" or audio[8:12] != b"WAVE":
+        raise ValueError("The local speech engine returned invalid or oversized audio.")
+    # eSpeak streams with placeholder RIFF lengths; set lengths for blob playback.
+    fixed = bytearray(audio)
+    struct.pack_into("<I", fixed, 4, len(fixed) - 8)
+    offset = 12
+    while offset + 8 <= len(fixed):
+        chunk_length = struct.unpack_from("<I", fixed, offset + 4)[0]
+        if fixed[offset:offset + 4] == b"data":
+            struct.pack_into("<I", fixed, offset + 4, len(fixed) - offset - 8)
+            return {"ok": True, "audio": base64.b64encode(fixed).decode("ascii")}
+        offset += 8 + chunk_length + (chunk_length % 2)
+    raise ValueError("The local speech engine returned no audio data.")
+
+
 def main() -> int:
     # Browsers launched from Finder do not inherit the shell's Homebrew PATH.
     os.environ["PATH"] = os.pathsep.join(
@@ -853,6 +879,9 @@ def main() -> int:
 
     try:
         message = read_message()
+        if message.get("action") == "speak-pdf-passage":
+            send_message(local_speech(message))
+            return 0
         if message.get("action") == "list-ollama-models":
             enhancer_script()
             ensure_ollama(lambda _: None)

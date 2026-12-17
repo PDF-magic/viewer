@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="viewer/selection/notes/index.css" />
     <link rel="stylesheet" href="viewer/selection/reading-return/index.css" />
     <link rel="stylesheet" href="viewer/search/highlight/cues.css" />
+    <link rel="stylesheet" href="viewer/speech/index.css" />
     <link rel="stylesheet" href="viewer/navigation/toolbar-layout.css" />
     <link rel="stylesheet" href="viewer/navigation/minimap/index.css" />
     <link rel="stylesheet" href="viewer/navigation/tabs/index.css" />
@@ -115,6 +116,22 @@
           <img src="assets/robot-summary.png" alt="" aria-hidden="true" />
         </button>
       </div>
+      <details id="pdf-speech" class="pdf-speech">
+        <summary aria-label="Local read-aloud" title="Local read-aloud">♫</summary>
+        <section class="pdf-speech-panel" aria-label="Local PDF playback">
+          <p id="pdf-speech-status" role="status">Play this PDF locally with eSpeak NG.</p>
+          <blockquote id="pdf-speech-passage" hidden></blockquote>
+          <div class="pdf-speech-buttons">
+            <button id="pdf-speech-play" type="button">Play</button>
+            <button id="pdf-speech-stop" type="button">Stop</button>
+            <button id="pdf-speech-prev" type="button">Previous</button>
+            <button id="pdf-speech-next" type="button">Next</button>
+            <label>Speed <select id="pdf-speech-rate"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
+          </div>
+          <audio id="pdf-speech-audio" controls hidden></audio>
+          <a href="https://github.com/PDF-magic/viewer#local-read-aloud" target="_blank" rel="noopener noreferrer">Local speech setup</a>
+        </section>
+      </details>
       <div class="spacer"></div>
       <button id="download-pdf" class="mark-button" type="button" aria-label="Download PDF" title="Download PDF">
         <img src="assets/download-icon.png" alt="" aria-hidden="true" />
@@ -428,6 +445,7 @@
     <script type="module" src="viewer/document/identity.js"></script>
     <script type="module" src="viewer/enhancement/enhance.js"></script>
     <script type="module" src="viewer/viewer.js"></script>
+    <script type="module" src="viewer/speech/index.js"></script>
     <script type="module" src="viewer/images/gallery/index.js"></script>
     <script type="module" src="viewer/navigation/rapid-page-navigation.js"></script>
     <script type="module" src="viewer/selection/index.js"></script>
