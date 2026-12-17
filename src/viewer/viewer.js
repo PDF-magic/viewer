@@ -9,6 +9,7 @@ import { doiFromPdfMetadata, doiResolverUrl } from "./document/metadata/doi.js";
 import { resolvePdfSource } from "./document/source.js";
 import { readResumedPage, saveResumedPage } from "./document/resume.js";
 import { findSearchMatches } from "./search/matches.js";
+import { normalizePastedSearch, searchResultExcerpt, visibleSearchResults } from "./search/results.js";
 import { PageTextCache } from "./search/text/cache.js";
 import { installMarkdownCopy, markPdfTextStyles, markPdfTextStructure } from "./selection/markdown/copy.js";
 import { installParagraphDoubleClick } from "./selection/paragraph-double-click.js";
@@ -44,6 +45,8 @@ const pageCount = document.querySelector("#page-count");
 const searchInput = document.querySelector("#search-input");
 const searchControl = document.querySelector(".search-control");
 const searchCount = document.querySelector("#search-count");
+const searchResults = document.querySelector("#search-results");
+const searchResultsList = document.querySelector("#search-results-list");
 const searchFirstButton = document.querySelector("#search-first");
 const searchPreviousButton = document.querySelector("#search-previous");
 const searchNextButton = document.querySelector("#search-next");
@@ -1095,11 +1098,29 @@ function setSearchEmptyState(empty) {
   searchControl.classList.toggle("search-empty", empty);
 }
 
+function renderSearchResults() {
+  searchResults.hidden = !searchMatches.length || activeSearchIndex < 0;
+  if (searchResults.hidden) searchResults.open = false;
+  const entries = document.createDocumentFragment();
+  for (const result of visibleSearchResults(searchMatches, activeSearchIndex)) {
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.matchIndex = String(result.index);
+    button.textContent = `${result.index + 1}. Page ${result.pageNumber} · ${result.excerpt}`;
+    if (result.active) button.setAttribute("aria-current", "true");
+    item.append(button);
+    entries.append(item);
+  }
+  searchResultsList.replaceChildren(entries);
+}
+
 function resetSearchResults() {
   searchMatches = [];
   activeSearchIndex = -1;
   completedSearchQuery = "";
   searchCount.textContent = "";
+  renderSearchResults();
   searchFirstButton.disabled = true;
   searchPreviousButton.disabled = true;
   searchNextButton.disabled = true;
@@ -1117,6 +1138,7 @@ function showSearchMatch(index, behavior = "auto") {
   const match = searchMatches[activeSearchIndex];
 
   searchCount.textContent = `${activeSearchIndex + 1} / ${searchMatches.length}`;
+  renderSearchResults();
   setSearchEmptyState(false);
   searchFirstButton.disabled = activeSearchIndex === 0;
   searchPreviousButton.disabled = false;
@@ -1146,6 +1168,7 @@ async function runSearch(rawQuery) {
     return;
   }
 
+  searchResults.hidden = true;
   searchCount.textContent = "…";
   setSearchEmptyState(false);
   searchFirstButton.disabled = true;
@@ -1158,8 +1181,8 @@ async function runSearch(rawQuery) {
   for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber += 1) {
     const items = await getPageSearchItems(pageNumber);
     if (requestId !== searchRequestId) return;
-    for (const { offset, ordinal } of findSearchMatches(items, query)) {
-      matches.push({ pageNumber, offset, ordinal });
+    for (const { offset, ordinal, ranges } of findSearchMatches(items, query)) {
+      matches.push({ pageNumber, offset, ordinal, excerpt: searchResultExcerpt(items, ranges) });
     }
   }
 
@@ -1175,6 +1198,7 @@ async function runSearch(rawQuery) {
     activeSearchIndex = -1;
     searchCount.textContent = "No results";
     setSearchEmptyState(true);
+    renderSearchResults();
     searchFirstButton.disabled = true;
     searchPreviousButton.disabled = true;
     searchNextButton.disabled = true;
@@ -1195,6 +1219,7 @@ function scheduleSearch() {
     return;
   }
 
+  searchResults.hidden = true;
   searchCount.textContent = "…";
   setSearchEmptyState(false);
   searchFirstButton.disabled = true;
@@ -1483,7 +1508,25 @@ function bindControls() {
   searchPreviousButton.addEventListener("click", () => stepSearch(-1));
   searchNextButton.addEventListener("click", () => stepSearch(1));
 
-  searchInput.addEventListener("keydown", (event) => {
+  searchInput.addEventListener("paste", (event) => {
+  const text = event.clipboardData?.getData("text/plain");
+  if (!text) return;
+  const query = normalizePastedSearch(text);
+  if (text === query) return;
+  event.preventDefault();
+  searchInput.setRangeText(query, searchInput.selectionStart ?? 0,
+    searchInput.selectionEnd ?? searchInput.value.length, "end");
+  scheduleSearch();
+});
+
+searchResultsList.addEventListener("click", (event) => {
+  const item = event.target.closest("button[data-match-index]");
+  if (!item || searchResults.hidden) return;
+  showSearchMatch(Number(item.dataset.matchIndex));
+  searchResultsList.querySelector('[aria-current="true"]')?.focus({ preventScroll: true });
+});
+
+searchInput.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
       stepSearch(event.shiftKey ? -1 : 1);

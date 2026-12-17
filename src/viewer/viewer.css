@@ -646,6 +646,51 @@ input {
   transition: border-color 120ms ease, box-shadow 120ms ease, background 120ms ease;
 }
 
+.search-results {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.search-results summary {
+  padding: 4px 6px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.search-results ol {
+  position: absolute;
+  top: 100%;
+  inset-inline-end: 0;
+  z-index: 10;
+  width: min(27rem, 80vw);
+  max-height: min(26rem, 65vh);
+  overflow: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--search-border);
+  border-radius: 8px;
+  background: var(--toolbar-bg);
+  color: var(--text);
+}
+
+.search-results button {
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.search-results button[aria-current="true"] {
+  font-weight: bold;
+  background: var(--search-ring);
+}
+
 .search-control:focus-within {
   border-color: var(--search-focus-border);
   background: var(--search-focus-bg);
