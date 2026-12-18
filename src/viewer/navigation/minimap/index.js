@@ -92,7 +92,8 @@ function minimapMode() {
 }
 
 function localMinimapActive() {
-  return minimapMode() === "local";
+  return minimapMode() === "local" ||
+    document.documentElement.classList.contains("minimap-local-active");
 }
 
 function setMinimapAccessibility() {
@@ -318,11 +319,16 @@ function syncMinimap() {
   const widthScale = thumbnailWidth / pageWidth;
   const widthScaledHeights = pages.map((page) => page.getBoundingClientRect().height * widthScale);
   const widthScaledHeight = widthScaledHeights.reduce((total, height) => total + height, 0);
-  const displayMode = minimapMode();
-  // Overview spans the full track, including short PDFs on tall monitors.
-  // Local mode retains thumbnails at their natural width-scaled height.
+  const selectedMode = minimapMode();
+  // A document that already fits the rail is a full overview at its
+  // natural proportions. Use the bounded, display-density per-page
+  // thumbnails without changing the selected mode or its saved preference.
+  const fitsTrack = widthScaledHeight > 0 && widthScaledHeight <= trackHeight;
+  const sharpenShortOverview = selectedMode === "overview" && fitsTrack;
+  document.documentElement.classList.toggle("minimap-local-active", sharpenShortOverview);
+  const displayMode = sharpenShortOverview ? "local" : selectedMode;
   const heightCompression =
-    displayMode === "overview" && widthScaledHeight > 0
+    displayMode === "overview" && widthScaledHeight > trackHeight
       ? trackHeight / widthScaledHeight
       : 1;
   const scale = widthScale * heightCompression;

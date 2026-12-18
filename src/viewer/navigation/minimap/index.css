@@ -277,11 +277,11 @@ html.minimap-disabled body::-webkit-scrollbar-thumb {
   height: 100%;
 }
 
-.minimap-local .minimap-page {
+:is(.minimap-local, .minimap-local-active) .minimap-page {
   z-index: 1;
 }
 
-.minimap-local .minimap-local-thumbnail {
+:is(.minimap-local, .minimap-local-active) .minimap-local-thumbnail {
   display: block;
 }
 

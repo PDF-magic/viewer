@@ -98,22 +98,51 @@ test('switching to local view keeps thumbnails unclipped at the middle and end',
   }
 });
 
-test('short overview documents fill the track on tall monitors and after resizing', () => {
-  for (const count of [1, 2, 9]) {
+test('short overview documents keep natural proportions and switch safely when the rail is resized', () => {
+  for (const count of [1, 2, 5, 9]) {
     const f = fixture(count, 1900);
     for (const height of [1900, 200, 1600]) {
       f.window.innerHeight = height;
       f.track.clientHeight = height - 52;
       f.sync();
+      const naturalHeight = count * 112;
+      const expectedHeight = Math.min(naturalHeight, f.track.clientHeight);
       const last = f.tiles.at(-1);
       const lastBottom = parseFloat(last.style.top) + parseFloat(last.style.height);
-      assert.ok(Math.abs(lastBottom - f.track.clientHeight) < 0.00001);
-      assert.ok(!f.classes.has('minimap-local'));
+      assert.ok(Math.abs(lastBottom - expectedHeight) < 0.00001, `page count ${count}, rail ${f.track.clientHeight}: ${lastBottom} != ${expectedHeight}`);
+      assert.ok(Math.abs(parseFloat(f.tiles[0].style.height) - expectedHeight / count) < 0.00001);
+      assert.ok(!f.classes.has('minimap-local'), 'the selected button mode remains Overview');
+      assert.equal(f.classes.has('minimap-local-active'), naturalHeight <= f.track.clientHeight);
       assert.equal(f.storedValues.get('pdf-viewer-minimap-mode'), undefined);
       assert.equal(vm.runInContext('mapOffset', f.context), 0);
       vm.runInContext('scrollFromViewportTop(mapHeight - viewportHeight)', f.context);
       assert.equal(f.window.scrollY, Math.max(count * 1420 - height, 0));
+      f.window.scrollY = 0;
     }
+  }
+});
+
+test('short overview documents sharpen every visible thumbnail on Retina without changing preferences', async () => {
+  for (const count of [1, 5]) {
+    const f = fixture(count, 1900, { 'pdf-viewer-minimap-mode': 'overview' });
+    const renders = [];
+    const attached = [];
+    f.context.yieldToBrowser = async () => {};
+    f.context.renderThumbnail = async (pageNumber, generation, width) => {
+      renders.push({ pageNumber, width });
+      return { width, height: width * 1.4, remove() {} };
+    };
+    f.tiles.forEach(tile => { tile.append = canvas => attached.push(canvas); });
+    f.window.devicePixelRatio = 2;
+    vm.runInContext(`thumbnailDocument = { numPages: ${count} }`, f.context);
+    f.sync();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(renders.map(render => render.pageNumber).sort((a, b) => a - b), Array.from({ length: count }, (_, index) => index + 1));
+    assert.ok(renders.every(({ width }) => width === 160));
+    assert.equal(attached.length, count);
+    assert.ok(attached.every(canvas => canvas.className === 'minimap-local-thumbnail' && canvas.width === 160));
+    assert.match(styles, /:is\(\.minimap-local, \.minimap-local-active\) \.minimap-local-thumbnail\s*\{[^}]*display:\s*block/);
+    assert.equal(f.storedValues.get('pdf-viewer-minimap-mode'), 'overview');
   }
 });
 
