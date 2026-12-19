@@ -136,6 +136,25 @@ function selectParagraph(doc, layer, spans) {
 export function installParagraphDoubleClick(root, markdownToggle, doc = document, view = window) {
   if (!root) return;
   let pendingCopy = null;
+  let activationAt = -Infinity;
+  let activationPress = false;
+  let activationClick = 0;
+  let secondTarget = null;
+
+  // A native window activation can focus the document just before dispatching
+  // pointerdown, or focus it later as that press's default action runs.
+  view.addEventListener('focus', event => { activationAt = event.timeStamp; });
+  view.addEventListener('blur', () => {
+    activationAt = -Infinity;
+    activationPress = false;
+    activationClick = 0;
+    secondTarget = null;
+  });
+  doc.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || event.isPrimary === false) return;
+    activationPress = !doc.hasFocus() || Math.abs(event.timeStamp - activationAt) <= 50;
+    activationAt = -Infinity;
+  }, true);
   // Installed after the regular copy formatter. Override just this gesture's
   // copy with visual paragraph order and optional Markdown formatting.
   doc.addEventListener('copy', event => {
@@ -145,11 +164,16 @@ export function installParagraphDoubleClick(root, markdownToggle, doc = document
     event.preventDefault();
     pendingCopy.handled = true;
   });
-  doc.addEventListener('dblclick', async event => {
+  function textSpan(event) {
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
-        !event.target?.closest || event.target.closest('a, button, input, textarea, [contenteditable]')) return;
+        !event.target?.closest || event.target.closest('a, button, input, textarea, [contenteditable]')) return null;
     const span = event.target.closest('.text-layer [data-markdown-item]');
-    if (!span || !root.contains(span)) return;
+    return span && root.contains(span) ? span : null;
+  }
+
+  async function copyParagraph(event) {
+    const span = textSpan(event);
+    if (!span) return;
     const layer = span.closest('.text-layer');
     if (!layer) return;
     const paragraph = paragraphAtSpan([...layer.querySelectorAll('[data-markdown-item]')], span);
@@ -169,5 +193,32 @@ export function installParagraphDoubleClick(root, markdownToggle, doc = document
     } finally {
       pendingCopy = null;
     }
+  }
+
+  doc.addEventListener('click', event => {
+    if (event.button !== 0) return;
+    if (activationPress) {
+      activationAt = -Infinity;
+      activationPress = false;
+      activationClick = event.detail === 1 ? 1 : 0;
+      secondTarget = null;
+      return;
+    }
+    if (activationClick === 1 && event.detail === 2) {
+      activationClick = 2;
+      secondTarget = textSpan(event);
+      return;
+    }
+    const copyAfterActivation = activationClick === 2 && event.detail === 3 &&
+      secondTarget && secondTarget === textSpan(event);
+    activationClick = 0;
+    secondTarget = null;
+    if (copyAfterActivation) return copyParagraph(event);
+  });
+  doc.addEventListener('dblclick', event => {
+    // Let the browser select the word on the native double-click. If it
+    // included the activation press, the next click completes the copy pair.
+    if (activationClick === 2) return;
+    return copyParagraph(event);
   });
 }

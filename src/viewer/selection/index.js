@@ -1,11 +1,12 @@
 import { selectionLines } from "./lines.js";
 import { recoverSelectionGaps } from "./gaps.js";
-import { trailingPunctuationOffsets, shouldIncludeTrailingPunctuation } from "./terminal-punctuation.js";
+import { trailingPunctuationOffsets, shouldIncludeTrailingPunctuation, snapDraggedWords } from "./terminal-punctuation.js";
 import { regionPaths } from "../rendering/highlight-regions.js";
 
 const textLayers = new Map();
 let pointerDown = false;
 let selectionDragLayer = null;
+let wordDrag = null;
 let endpointFrame = 0;
 let endpointPosition = null;
 let paintFrame = 0;
@@ -129,6 +130,9 @@ observer.observe(document.querySelector("#viewer"), {
 document.addEventListener("pointerdown", (event) => {
   pointerDown = true;
   selectionDragLayer = event.target instanceof Element ? event.target.closest(".text-layer") : null;
+  wordDrag = event.button === 0 && event.isPrimary !== false && selectionDragLayer ? {
+    id: event.pointerId, x: event.clientX, y: event.clientY, moved: false,
+  } : null;
 });
 
 // Let a forward drag capture final punctuation as soon as the pointer reaches
@@ -198,6 +202,8 @@ function settleLineEndpoint() {
 
 document.addEventListener("pointermove", (event) => {
   if (!pointerDown || !selectionDragLayer) return;
+  if (wordDrag && wordDrag.id === event.pointerId && (event.buttons & 1) &&
+      (event.clientX !== wordDrag.x || event.clientY !== wordDrag.y)) wordDrag.moved = true;
   endpointPosition = { x: event.clientX, y: event.clientY };
   if (!endpointFrame) endpointFrame = requestAnimationFrame(settleLineEndpoint);
 });
@@ -215,11 +221,17 @@ document.addEventListener("pointerup", (event) => {
   if (endpointFrame) cancelAnimationFrame(endpointFrame);
   endpointPosition = { x: event.clientX, y: event.clientY };
   settleLineEndpoint();
+  if (wordDrag?.moved && wordDrag.id === event.pointerId) {
+    snapDraggedWords(document.getSelection());
+  }
+  wordDrag = null;
   pointerDown = false;
   selectionDragLayer = null;
   endpointPosition = null;
   resetAllTextLayers();
 });
+
+document.addEventListener("pointercancel", () => { wordDrag = null; });
 
 document.addEventListener("keyup", () => {
   if (!pointerDown) {
@@ -228,6 +240,7 @@ document.addEventListener("keyup", () => {
 });
 
 window.addEventListener("blur", () => {
+  wordDrag = null;
   pointerDown = false;
   selectionDragLayer = null;
   endpointPosition = null;
