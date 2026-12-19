@@ -66,16 +66,18 @@ test('reflows split font runs using the existing Markdown formatter', () => {
   assert.equal(paragraphCopyText(p.lines,true),'**Hello** _world._ Again.');
 });
 
-test('double-click highlights and copies; unrelated clicks are untouched', async () => {
+function clickHarness() {
   const first=span('Hello world',20,20,100);
   const second=span('from the PDF.',20,35,100);
   const spans=[first,second];
   const layer={querySelectorAll:()=>spans};
   for (const s of spans) s.closest=selector=>selector==='.text-layer'?layer:null;
   const selection={removeAllRanges(){this.ranges=[];},addRange(r){this.ranges.push(r);}};
-  const handlers={}, clipboard={};
+  const handlers={}, viewHandlers={}, clipboard={};
+  let focused = true;
   const doc={
     addEventListener(type,handler){handlers[type]=handler;},
+    hasFocus(){return focused;},
     createRange(){return {setStartBefore(s){this.start=s;},setEndAfter(s){this.end=s;}};},
     getSelection(){return selection;},
     execCommand(command){
@@ -85,16 +87,87 @@ test('double-click highlights and copies; unrelated clicks are untouched', async
     },
   };
   const events=[];
-  const view={dispatchEvent(e){events.push(e);},CustomEvent:class{constructor(type,{detail}){this.type=type;this.detail=detail;}}};
+  const view={addEventListener(type,handler){viewHandlers[type]=handler;},dispatchEvent(e){events.push(e);},CustomEvent:class{constructor(type,{detail}){this.type=type;this.detail=detail;}}};
   installParagraphDoubleClick({contains:()=>true},{checked:false},doc,view);
   const target={closest(selector){
     if(selector.startsWith('a,'))return null;
     if(selector.startsWith('.text-layer'))return second;
     return null;
   }};
-  await handlers.dblclick({button:0,target,preventDefault(){}});
+  let prevented = 0;
+  const event=(detail, timeStamp, options)=>({button:0,target,detail,timeStamp,
+    preventDefault(){ prevented++; }, ...options});
+  async function click(detail, timeStamp, options = {}) {
+    handlers.pointerdown(event(detail,timeStamp,options));
+    if (options.activateDuringPress) {
+      focused = true;
+      viewHandlers.focus(event(detail,timeStamp+1,options));
+    }
+    await handlers.click(event(detail,timeStamp+2,options));
+    if (detail === 2) await handlers.dblclick(event(detail,timeStamp+2,options));
+  }
+  return { first, second, selection, clipboard, events, click,
+    focus(t) { focused = true; viewHandlers.focus(event(0,t)); },
+    blur() { focused = false; viewHandlers.blur(event(0,0)); },
+    prevented() { return prevented; },
+  };
+}
+
+test('an already focused double-click highlights and copies, not an ordinary triple-click', async () => {
+  const h=clickHarness();
+  const {first,second,selection,clipboard,events}=h;
+  await h.click(1,100);
+  await h.click(2,180);
+  await h.click(3,240);
   assert.equal(clipboard['text/plain'],'Hello world from the PDF.');
   assert.equal(selection.ranges[0].start,first);
   assert.equal(selection.ranges[0].end,second);
   assert.equal(events[0].detail.message,'Copied paragraph');
+  assert.equal(events.length,1);
+});
+
+for (const focusFirst of [true, false]) {
+  test(`focus ${focusFirst ? 'before' : 'during'} pointerdown: the second click remains native, the third copies`, async () => {
+    const h=clickHarness();
+    h.blur();
+    if (focusFirst) h.focus(98);
+    await h.click(1,100,{activateDuringPress: !focusFirst});
+    await h.click(2,125);
+    assert.deepEqual(h.clipboard,{});
+    assert.equal(h.prevented(),0);
+    assert.equal(h.selection.ranges,undefined);
+    await h.click(3,160);
+    assert.equal(h.clipboard['text/plain'],'Hello world from the PDF.');
+    assert.equal(h.prevented(),1);
+  });
+}
+
+test('a restarted native count after focus only needs the ordinary double-click', async () => {
+  const h=clickHarness();
+  h.blur();
+  h.focus(98);
+  await h.click(1,100);
+  await h.click(1,200);
+  await h.click(2,260);
+  assert.equal(h.clipboard['text/plain'],'Hello world from the PDF.');
+});
+
+test('a focus event without an immediate pointer press does not consume a later click', async () => {
+  const h=clickHarness();
+  h.blur();
+  h.focus(10);
+  await h.click(1,200);
+  await h.click(2,260);
+  assert.equal(h.events.length,1);
+});
+
+test('modified clicks remain untouched during activation', async () => {
+  const h=clickHarness();
+  h.blur();
+  h.focus(98);
+  await h.click(1,100);
+  await h.click(2,160,{shiftKey:true});
+  await h.click(3,230,{shiftKey:true});
+  assert.equal(h.events.length,0);
+  assert.equal(h.prevented(),0);
 });
