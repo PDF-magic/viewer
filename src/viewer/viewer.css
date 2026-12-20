@@ -306,15 +306,15 @@ input {
   width: min(360px, calc(100vw - 24px));
   max-height: calc(100vh - 76px);
   overflow: auto;
-  border: 1px solid #36363a;
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: #18181b;
+  background: var(--toast-bg);
   box-shadow: 0 16px 44px rgb(0 0 0 / 42%);
 }
 
 .section-document-title {
   padding: 13px 13px 10px;
-  color: #f1f1f3;
+  color: var(--text);
   font-size: 14px;
   font-weight: 650;
   line-height: 1.35;
@@ -331,9 +331,9 @@ input {
   top: 0;
   z-index: 1;
   padding: 11px 13px 9px;
-  border-bottom: 1px solid #2d2d31;
-  background: #18181b;
-  color: #a9a9af;
+  border-bottom: 1px solid var(--border);
+  background: var(--toast-bg);
+  color: var(--muted);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -361,7 +361,7 @@ input {
   padding: 3px 0;
   border: 0;
   background: transparent;
-  color: #c3bddb;
+  color: var(--text);
   font: inherit;
   font-size: 12px;
   text-decoration: underline;
@@ -391,7 +391,7 @@ input {
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: #e7e7ea;
+  color: var(--text);
   overflow-wrap: anywhere;
   text-align: left;
 }
@@ -409,12 +409,11 @@ input {
 
 .section-link:hover,
 .section-link:focus-visible {
-  outline: 0;
-  background: #29292d;
+  background: var(--control-hover);
 }
 
 .section-heading {
-  color: #9d9da3;
+  color: var(--muted);
   font-weight: 600;
 }
 
@@ -428,7 +427,7 @@ input {
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: #a9a9af;
+  color: var(--muted);
   cursor: pointer;
   font-size: 16px;
   line-height: 1;
@@ -436,19 +435,18 @@ input {
 
 .section-copy:hover,
 .section-copy:focus-visible {
-  outline: 0;
-  background: #29292d;
-  color: #f3f4f6;
+  background: var(--control-hover);
+  color: var(--text);
 }
 
 .section-metadata {
-  border-top: 1px solid #2d2d31;
+  border-top: 1px solid var(--border);
 }
 
 .section-metadata-title {
   padding: 11px 13px 9px;
-  border-bottom: 1px solid #2d2d31;
-  color: #a9a9af;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -470,19 +468,19 @@ input {
 }
 
 .section-metadata-row dt {
-  color: #9d9da3;
+  color: var(--muted);
   font-weight: 600;
 }
 
 .section-metadata-row dd {
   min-width: 0;
   margin: 0;
-  color: #e7e7ea;
+  color: var(--text);
   overflow-wrap: anywhere;
 }
 
 .section-enhance-actions {
-  border-top: 1px solid #2d2d31;
+  border-top: 1px solid var(--border);
   padding: 8px;
 }
 
@@ -495,7 +493,7 @@ input {
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: #e7e7ea;
+  color: var(--text);
   cursor: pointer;
   font: inherit;
   font-size: 13px;
@@ -504,13 +502,20 @@ input {
 
 .section-enhance-button:hover:not(:disabled),
 .section-enhance-button:focus-visible {
-  outline: 0;
-  background: #29292d;
+  background: var(--control-hover);
 }
 
 .section-enhance-button:disabled {
   cursor: default;
   opacity: 0.45;
+}
+
+.section-link:focus-visible,
+.section-copy:focus-visible,
+.section-bookmark-toggle:focus-visible,
+.section-enhance-button:focus-visible {
+  outline: 2px solid var(--muted);
+  outline-offset: -2px;
 }
 
 .page-control {
@@ -1408,8 +1413,9 @@ input {
 }
 
 .section-metadata-copy[hidden] { display: none; }
+.section-metadata-copy:hover { background: var(--control-hover); }
 .section-metadata-copy:focus-visible {
-  outline: 2px solid var(--page-border);
+  outline: 2px solid var(--muted);
   outline-offset: 2px;
 }
 .section-metadata-copy-status {
