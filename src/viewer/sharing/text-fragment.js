@@ -1,3 +1,5 @@
+import { findSearchMatches } from "../search/matches.js";
+
 // Native Chromium PDF viewing supports text fragments. Decode them in
 // PDF-magic too when the PDF URL is redirected to the PDF.js viewer.
 const MAX_EXCERPT_LENGTH = 180;
@@ -49,4 +51,14 @@ export function pdfTextFragmentFromUrl(value) {
   const pageMatch = url.hash.slice(0, delimiter).match(/(?:^#|[&#])page=(\d+)/i);
   const page = pageMatch ? Number(pageMatch[1]) : null;
   return { text, pageNumber: Number.isSafeInteger(page) && page > 0 ? page : null };
+}
+
+// Do not target a different occurrence or page when a bookmark title is
+// absent from, or ambiguous in, the PDF's searchable layer.
+export function sectionTextFragment(title, pageNumber, pageItems) {
+  const text = String(title ?? "").replace(/\s+/gu, " ").trim();
+  if (!text || text.length > MAX_EXCERPT_LENGTH ||
+      !Number.isSafeInteger(pageNumber) || pageNumber < 1 ||
+      findSearchMatches(pageItems, text).length !== 1) return null;
+  return { text, pageNumber };
 }

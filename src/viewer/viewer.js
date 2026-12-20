@@ -2,7 +2,7 @@ import { AnnotationLayer, createValidAbsoluteUrl, getDocument, GlobalWorkerOptio
 import { EventBus, PDFLinkService } from "../../node_modules/pdfjs-dist/web/pdf_viewer.mjs";
 import { abandonPdfDocumentSession, publishPdfDocument } from "./document/session.js";
 import { referenceUrlFromPdfMetadata, resolveDocumentReferenceUrl } from "./document/reference-url.js";
-import { pdfTextFragmentFromUrl, pdfTextFragmentUrl } from "./sharing/text-fragment.js";
+import { pdfTextFragmentFromUrl, pdfTextFragmentUrl, sectionTextFragment } from "./sharing/text-fragment.js";
 import { metadataField, pdfMetadataTitle } from "./document/metadata/title.js";
 import { installRawMetadataCopy, rawMetadataSections } from "./document/metadata/raw.js";
 import { doiFromPdfMetadata, doiResolverUrl } from "./document/metadata/doi.js";
@@ -266,8 +266,11 @@ function setCurrentPage(pageNumber, deferSharpRender = false) {
 
   if (!mimeHandlerActive) {
     const viewerUrl = new URL(window.location.href);
-    viewerUrl.hash = `page=${currentPage}`;
-    history.replaceState(null, "", viewerUrl);
+    const fragment = pdfTextFragmentFromUrl(viewerUrl.href);
+    if (fragment?.pageNumber !== currentPage) {
+      viewerUrl.hash = `page=${currentPage}`;
+      history.replaceState(null, "", viewerUrl);
+    }
   }
 }
 
@@ -474,15 +477,40 @@ function toggleSectionPopover() {
   }
 }
 
+let outlineNavigationRequest = 0;
+
 async function navigateToOutlineItem(item) {
+  const request = ++outlineNavigationRequest;
   try {
     const pageNumber = await resolveOutlinePageNumber(item);
-    if (pageNumber === null) {
-      return;
-    }
-
+    if (request !== outlineNavigationRequest || pageNumber === null) return;
     goToPage(pageNumber);
     closeSectionPopover();
+    const startSearch = searchRequestId;
+    const items = await getPageSearchItems(pageNumber).catch(() => []);
+    if (request !== outlineNavigationRequest || startSearch !== searchRequestId || currentPage !== pageNumber) return;
+    const fragment = sectionTextFragment(item.title, pageNumber, items);
+    if (!fragment) {
+      const viewerUrl = new URL(window.location.href);
+      if (!mimeHandlerActive) {
+        viewerUrl.hash = `page=${pageNumber}`;
+        history.replaceState(null, "", viewerUrl);
+      }
+      return;
+    }
+    await navigateToTextFragment(fragment, { pageOnly: true });
+    if (request !== outlineNavigationRequest || currentPage !== pageNumber ||
+        searchRequestId !== startSearch + 1 || !searchMatches.length) return;
+    const reference = await resolveDocumentReferenceUrl();
+    if (request !== outlineNavigationRequest || currentPage !== pageNumber ||
+        searchRequestId !== startSearch + 1) return;
+    const url = reference && pdfTextFragmentUrl(reference, fragment.text, pageNumber);
+    if (url && !mimeHandlerActive) {
+      // Keep the Viewer route and its source query; copy only the portable hash.
+      const viewerUrl = new URL(window.location.href);
+      viewerUrl.hash = new URL(url).hash;
+      history.replaceState(null, "", viewerUrl);
+    }
   } catch {
     showToast("Could not open that section");
   }
@@ -1134,7 +1162,7 @@ function showSearchMatch(index, behavior = "auto") {
   void queuePageRender(match.pageNumber, true).then(() => refreshSearchHighlights());
 }
 
-async function runSearch(rawQuery) {
+async function runSearch(rawQuery, onlyPage = null) {
   const query = normalizeSearchText(rawQuery);
   const requestId = ++searchRequestId;
   const searchStartPage = currentPage;
@@ -1155,7 +1183,7 @@ async function runSearch(rawQuery) {
 
   const matches = [];
 
-  for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber += 1) {
+  for (let pageNumber = onlyPage ?? 1; pageNumber <= (onlyPage ?? pdfDocument.numPages); pageNumber += 1) {
     const items = await getPageSearchItems(pageNumber);
     if (requestId !== searchRequestId) return;
     for (const { offset, ordinal } of findSearchMatches(items, query)) {
@@ -1334,9 +1362,11 @@ async function copyTextFragmentLink() {
   }
 }
 
-async function navigateToTextFragment(fragment) {
+async function navigateToTextFragment(fragment, { pageOnly = false } = {}) {
   searchInput.value = fragment.text;
-  await runSearch(fragment.text);
+  const request = searchRequestId + 1;
+  await runSearch(fragment.text, pageOnly ? fragment.pageNumber : null);
+  if (request !== searchRequestId) return;
   if (!searchMatches.length) {
     showToast("Linked passage not found in this PDF");
     return;
@@ -1348,6 +1378,7 @@ async function navigateToTextFragment(fragment) {
   const match = searchMatches[activeSearchIndex];
   if (!match) return;
   await queuePageRender(match.pageNumber, true);
+  if (request !== searchRequestId) return;
   refreshSearchHighlights();
   const target = [...pageElements[match.pageNumber - 1].querySelectorAll(".search-highlight")]
     .find(mark => mark.dataset.searchOrdinals.split(" ").includes(String(match.ordinal)));
@@ -1572,7 +1603,7 @@ async function initialize() {
   } catch {
     // Fall back to the incoming page link when storage is unavailable.
   }
-  const incomingTextFragment = pdfTextFragmentFromUrl(originalUrl.href) || pdfTextFragmentFromUrl(window.location.href);
+  const incomingTextFragment = pdfTextFragmentFromUrl(window.location.href) || pdfTextFragmentFromUrl(originalUrl.href);
   const requestedPage = incomingTextFragment?.pageNumber ?? resumedPage ?? getInitialPage(window.location, originalUrl);
   // Record the original PDF URL before streaming or rendering can fail.
   void chrome.runtime.sendMessage({
