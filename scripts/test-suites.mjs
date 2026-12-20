@@ -31,6 +31,7 @@ export const suites = Object.freeze({
     "navigation/minimap/position.mjs",
     "navigation/minimap/index.mjs",
     "navigation/outline-filter.mjs",
+    "navigation/section-text-links.mjs",
     "navigation/page-jump.mjs",
     "navigation/page-number-input.mjs",
     "navigation/tabs/labels.mjs",
