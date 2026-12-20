@@ -1461,4 +1461,4 @@ input {
 #enhancer-model-popover button:disabled { opacity: .55; cursor: default; }
 #enhancer-model-form a { color: var(--text); text-decoration: underline; }
 #enhancer-model-status { margin: 2px 0; color: var(--muted); overflow-wrap: anywhere; }
-#enhancer-model-start:not(:disabled) { background: var(--page-border); color: #101010; font-weight: 700; }
+#enhancer-model-start:not(:disabled) { background: var(--accent, #43af49); color: var(--accent-foreground, #000000); font-weight: 700; }

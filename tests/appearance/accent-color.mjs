@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { accentForeground } from '../../src/viewer/theme/accent/foreground.js';
 
 const accentSource = readFileSync(new URL('../../src/viewer/theme/accent/index.js', import.meta.url), 'utf8');
 const accentStyles = readFileSync(new URL('../../src/viewer/theme/accent/index.css', import.meta.url), 'utf8');
@@ -37,4 +38,24 @@ test('selected text and highlight outlines follow the theme color', () => {
   assert.match(selectionStyles, /\.text-selection-overlay > svg\s*\{[^}]*stroke:\s*var\(--accent\)/);
   assert.match(viewerStyles, /\.text-layer ::selection\s*\{[^}]*background:\s*var\(--selection-bg\)/);
   assert.match(viewerStyles, /\.highlight-region-outline\s*\{[^}]*stroke:\s*var\(--highlight-outline\)/);
+});
+
+test('the enabled enhancement button uses the live accent and contrasting foreground', () => {
+  assert.match(accentSource, /root\.style\.setProperty\("--accent-foreground", accentForeground\(color\)\);/);
+  assert.match(viewerStyles, /#enhancer-model-start:not\(:disabled\)\s*\{[^}]*background:\s*var\(--accent,[^)]*\);[^}]*color:\s*var\(--accent-foreground,[^)]*\);/);
+});
+
+test('accent foreground chooses the higher contrast for bright, dark, and borderline fills', () => {
+  for (const [color, foreground] of [
+    ['#43af49', '#000000'],
+    ['#ffff80', '#000000'],
+    ['#ffffff', '#000000'],
+    ['#000000', '#ffffff'],
+    ['#144f9b', '#ffffff'],
+    ['#5d1824', '#ffffff'],
+    ['#757575', '#ffffff'],
+    ['#767676', '#000000'],
+    ['#ff0000', '#000000'],
+    ['#0000ff', '#ffffff'],
+  ]) assert.equal(accentForeground(color), foreground, color);
 });
