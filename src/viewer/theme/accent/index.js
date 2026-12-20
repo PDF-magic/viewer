@@ -1,3 +1,5 @@
+import { accentForeground } from "./foreground.js";
+
 const ACCENT_COLOR_STORAGE_KEY = "pdf-viewer-accent-color";
 const DEFAULT_ACCENT_COLOR = "#43af49";
 const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
@@ -21,6 +23,7 @@ function normalizeAccentColor(value) {
 function applyAccentColor(value) {
   const color = normalizeAccentColor(value);
   root.style.setProperty("--accent", color);
+  root.style.setProperty("--accent-foreground", accentForeground(color));
   return color;
 }
 
