@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "✨",
   "version": "0.1.0",
-  "description": "Dark-mode PDF viewer with shareable current-page links.",
+  "description": "PDF Magic Viewer opens PDFs locally with light and dark themes, text search, and shareable links to pages and selections.",
   "permissions": [
     "tabs",
     "webRequest",
