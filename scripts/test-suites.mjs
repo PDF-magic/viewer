@@ -86,6 +86,7 @@ export const suites = Object.freeze({
   ],
   "appearance": [
     "appearance/accent-color.mjs",
+    "appearance/home-settings.mjs",
     "appearance/narrow-viewer-layout.mjs",
     "appearance/plain-html-dark-mode.mjs",
     "appearance/scanned-page-images.mjs"

@@ -1,6 +1,5 @@
 import { referenceClicksEnabled } from "../navigation/clickable-reference-links.js";
 const THEME_STORAGE_KEY = "pdf-viewer-theme";
-const SEC_COMMENT_DARK_MODE_KEY = "pdf-viewer-sec-comment-dark-mode";
 const CLICKABLE_REFERENCES_STORAGE_KEY = "pdf-viewer-clickable-references";
 const PRINTED_PAGE_JUMP_STORAGE_KEY = "pdf-viewer-printed-page-jump";
 const MARKDOWN_COPY_STORAGE_KEY = "pdf-viewer-copy-as-markdown";
@@ -10,7 +9,6 @@ const OFFSET_COVER_STORAGE_KEY = "pdf-viewer-offset-cover";
 const AUTO_COPY_SELECTION_STORAGE_KEY = "pdf-viewer-copy-on-select";
 const STUDIO_GREEN = "#43af49";
 
-const toolsMenu = document.querySelector("#tools-menu");
 
 function currentTheme() {
   return document.documentElement.dataset.theme === "light" ? "light" : "dark";
@@ -36,51 +34,6 @@ function styleSettingCheckbox(input) {
   }
 
   input.closest(".tool-toggle")?.classList.add("tool-button");
-}
-
-async function addSecCommentSetting() {
-  if (!toolsMenu) {
-    return;
-  }
-
-  const stored = await chrome.storage.local.get(SEC_COMMENT_DARK_MODE_KEY);
-  const preserveImageColorsToggle = toolsMenu.querySelector("#preserve-image-colors");
-  let enabled = stored[SEC_COMMENT_DARK_MODE_KEY] !== false;
-
-  if (preserveImageColorsToggle instanceof HTMLInputElement) {
-    styleSettingCheckbox(preserveImageColorsToggle);
-  }
-
-  const label = document.createElement("label");
-  label.className = "tool-button tool-toggle";
-  label.title = "Darken basic plaintext-style HTML pages (including SEC comments) when the viewer uses dark mode";
-
-  const text = document.createElement("span");
-  text.textContent = "Darken basic HTML pages";
-
-  const input = document.createElement("input");
-  input.id = "sec-comment-dark-mode";
-  input.className = "toggle-input";
-  input.type = "checkbox";
-  input.checked = enabled;
-  input.setAttribute("aria-label", text.textContent);
-  styleSettingCheckbox(input);
-
-  input.addEventListener("change", async () => {
-    enabled = input.checked;
-    await chrome.storage.local.set({ [SEC_COMMENT_DARK_MODE_KEY]: enabled });
-  });
-
-  label.append(text, input);
-
-  if (!preserveImageColorsToggle) {
-    const separator = document.createElement("div");
-    separator.className = "menu-separator";
-    separator.setAttribute("role", "separator");
-    toolsMenu.append(separator);
-  }
-
-  toolsMenu.append(label);
 }
 
 const themeObserver = new MutationObserver((mutations) => {
@@ -160,7 +113,8 @@ installMarkdownCopySetting();
 installTaggedParagraphCopySetting();
 installAutoCopySelectionSetting();
 syncThemePreference();
-void addSecCommentSetting();
+const preserveImageColorsToggle = document.querySelector("#preserve-image-colors");
+if (preserveImageColorsToggle) styleSettingCheckbox(preserveImageColorsToggle);
 
 const TOOLBAR_HEIGHT = 52;
 const PAGE_HORIZONTAL_GUTTER = 32;
