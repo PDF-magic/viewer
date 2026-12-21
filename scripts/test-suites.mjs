@@ -10,6 +10,7 @@ export const suites = Object.freeze({
     "rendering/document-memory.mjs",
     "rendering/enhance-failure.mjs",
     "rendering/enhance-pdf.mjs",
+    "rendering/enhancement-jobs.mjs",
     "rendering/enhancer-setup.mjs",
     "rendering/first-page-position.mjs",
     "rendering/highlight-regions.mjs",

@@ -1,3 +1,4 @@
+import { trackEnhancement } from "./jobs.js";
 import { resolveDocumentReferenceUrl } from "../document/reference-url.js";
 import { resolvePdfSource } from "../document/source.js";
 import { pdfDocumentSessionReady } from "../document/session.js";
@@ -130,7 +131,10 @@ pauseButton.addEventListener("click", () => {
   }
 });
 
+let popupJob;
+
 function updateEnhancementProgress(stage, completed, total) {
+  popupJob?.update(stage, completed, total);
   lastEnhancementStage = stage;
   progressContainer.hidden = false;
   document.documentElement.classList.add("enhancement-active");
@@ -188,8 +192,10 @@ async function requestEnhancement(sourceUrl, referenceUrl, useLocalPath, models)
         controlPort = port;
       } else if (response.state === "paused") {
         enhancementPaused = true;
+        popupJob?.update("paused");
       } else if (response.state === "resumed") {
         enhancementPaused = false;
+        popupJob?.update(lastEnhancementStage || "review");
       } else if (response.state === "done") {
         resetPauseState();
       }
@@ -385,6 +391,9 @@ async function enhanceCurrentPdf(models = {}) {
     saveCopyButton.focus();
     return;
   }
+  if (popupJob) return;
+  popupJob = trackEnhancement();
+  let popupResult = "failed";
   errorNotice.hidden = true;
   for (const button of enhanceButtons) button.disabled = true;
   setEnhanceTitle("Enhancing PDF…");
@@ -402,6 +411,7 @@ async function enhanceCurrentPdf(models = {}) {
     }
 
     const original = source.originalUrl;
+    popupJob.source(original.href);
     const response = await enhanceLoadedPdf(original.href, referenceUrl, models);
 
     if (!response?.ok || !response.outputUrl) {
@@ -414,6 +424,7 @@ async function enhanceCurrentPdf(models = {}) {
       if (decodeURIComponent(sourceDirectory.href) !== decodeURIComponent(outputDirectory.href)) {
         const folder = decodeURIComponent(sourceDirectory.pathname);
         const prompt = `Choose the original PDF’s folder (${folder}) to save the enhanced copy beside it.`;
+        popupResult = "save-needed";
         pendingSave = { outputUrl: response.outputUrl, prompt };
         saveMessage.textContent = prompt;
         saveNotice.hidden = false;
@@ -422,7 +433,10 @@ async function enhanceCurrentPdf(models = {}) {
     }
 
     showToast("Enhanced PDF ready");
+    popupResult = "complete";
     updateEnhancementProgress("complete", 1, 1);
+    await popupJob.finish("complete");
+    popupJob = null;
     await replaceCurrentTab(response.outputUrl);
   } catch (error) {
     const message = error?.message || "Could not enhance PDF";
@@ -434,6 +448,8 @@ async function enhanceCurrentPdf(models = {}) {
       showTemporaryTitle("Could not enhance PDF");
     }
   } finally {
+    void popupJob?.finish(popupResult);
+    popupJob = null;
     progressContainer.hidden = true;
     document.documentElement.classList.remove("enhancement-active");
     for (const button of enhanceButtons) button.disabled = false;

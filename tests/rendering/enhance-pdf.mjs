@@ -1,3 +1,4 @@
+import { trackEnhancement } from "../../src/viewer/enhancement/jobs.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -96,6 +97,7 @@ async function enhancerFixture(sendNativeMessage, pageNumber = "1", data = new U
     }),
   };
   const context = vm.createContext({
+    trackEnhancement: () => trackEnhancement(null),
     document: { querySelector: (selector) => elements.get(selector), documentElement: { classList: { add() {}, remove() {} } } },
     MutationObserver: class { observe() {} },
     downloadSetupZip: (options) => setupDownloads.push(options),
