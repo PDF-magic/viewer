@@ -4,7 +4,6 @@ import { pdfDocumentSessionReady } from "./session.js";
 import { pdfMetadataTitle } from "./metadata/title.js";
 
 const RELATIVE_DATES_KEY = "pdf-viewer-relative-dates";
-const relativeDatesToggle = document.querySelector("#relative-metadata-dates");
 let relativeDates = localStorage.getItem(RELATIVE_DATES_KEY) === "true";
 const originalDates = new WeakMap();
 
@@ -80,19 +79,9 @@ function formatVisibleMetadataDates() {
   }
 }
 
-if (relativeDatesToggle) {
-  relativeDatesToggle.checked = relativeDates;
-  relativeDatesToggle.addEventListener("change", () => {
-    relativeDates = relativeDatesToggle.checked;
-    localStorage.setItem(RELATIVE_DATES_KEY, String(relativeDates));
-    formatVisibleMetadataDates();
-  });
-}
-
 window.addEventListener("storage", (event) => {
   if (event.key === RELATIVE_DATES_KEY) {
     relativeDates = event.newValue === "true";
-    if (relativeDatesToggle) relativeDatesToggle.checked = relativeDates;
     formatVisibleMetadataDates();
   }
 });

@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import vm from "node:vm";
+
+const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
+const home = read("src/home.html");
+const viewer = read("src/viewer.html");
+const settings = read("src/home/settings.js").replace(/^import .*;\n/, "");
+
+async function setup({ relative = "true", dark = false, failWrite = false } = {}) {
+  const dateKey = "pdf-viewer-relative-dates";
+  const htmlKey = "pdf-viewer-sec-comment-dark-mode";
+  const fields = {
+    "#relative-metadata-dates": { addEventListener(_, handler) { this.change = handler; } },
+    "#sec-comment-dark-mode": { disabled: true, addEventListener(_, handler) { this.change = handler; } },
+    "#settings-status": { textContent: "" },
+  };
+  const storage = new Map([[dateKey, relative], [htmlKey, dark]]);
+  let browserChanged;
+  let extensionChanged;
+  const context = {
+    document: { querySelector: (selector) => fields[selector] },
+    window: { addEventListener(_, handler) { browserChanged = handler; } },
+    localStorage: {
+      getItem: (key) => storage.get(key),
+      setItem: (key, value) => storage.set(key, value),
+    },
+    chrome: { storage: {
+      onChanged: { addListener(handler) { extensionChanged = handler; } },
+      local: {
+        async get(key) { return { [key]: storage.get(key) }; },
+        async set(values) {
+          if (failWrite) throw new Error("Unavailable");
+          Object.entries(values).forEach(([key, value]) => storage.set(key, value));
+        },
+      },
+    } },
+  };
+  await vm.runInNewContext(`(async()=>{ ${settings} })()`, context);
+  return { fields, storage, browserChanged, extensionChanged, dateKey, htmlKey };
+}
+
+test("Home owns all three controls, with no copies in a PDF tools menu", () => {
+  for (const id of ["relative-metadata-dates", "sec-comment-dark-mode", "home-accent-settings"]) {
+    assert.ok(home.includes(`id="${id}"`));
+    assert.ok(!viewer.includes(`id="${id}"`));
+  }
+  assert.equal(JSON.parse(read("manifest.json")).options_ui.page, "src/home.html");
+  assert.match(read("src/popup/enhancement.html"), /href="\.\.\/home\.html"[^>]*>Settings</);
+});
+
+test("Home reuses saved date and HTML preferences and reacts to other tabs", async () => {
+  const { fields, storage, browserChanged, extensionChanged, dateKey, htmlKey } = await setup();
+  const date = fields["#relative-metadata-dates"];
+  const html = fields["#sec-comment-dark-mode"];
+  assert.equal(date.checked, true);
+  assert.equal(html.checked, false);
+  assert.equal(html.disabled, false);
+
+  date.checked = false;
+  date.change();
+  assert.equal(storage.get(dateKey), "false");
+  browserChanged({ key: dateKey, newValue: "true" });
+  assert.equal(date.checked, true);
+
+  html.checked = true;
+  await html.change();
+  assert.equal(storage.get(htmlKey), true);
+  extensionChanged({ [htmlKey]: { newValue: false } }, "local");
+  assert.equal(html.checked, false);
+});
+
+test("HTML preference still defaults on and rolls back a failed save", async () => {
+  const { fields, storage, htmlKey } = await setup({ dark: null, failWrite: true });
+  const html = fields["#sec-comment-dark-mode"];
+  assert.equal(html.checked, true);
+  html.checked = false;
+  await html.change();
+  assert.equal(html.checked, true);
+  assert.equal(html.disabled, false);
+  assert.equal(storage.get(htmlKey), null);
+  assert.match(fields["#settings-status"].textContent, /Could not save/);
+});
