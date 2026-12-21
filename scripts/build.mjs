@@ -13,6 +13,7 @@ manifest.mime_types_handler["application/pdf"].handler_url = "viewer.html";
 manifest.icons = Object.fromEntries(
   Object.entries(manifest.icons).map(([size, icon]) => [size, icon.replace("src/", "")]),
 );
+manifest.action.default_popup = manifest.action.default_popup.replace(/^src\//, "");
 manifest.action.default_icon = manifest.action.default_icon.replace("src/", "");
 
 for (const contentScript of manifest.content_scripts || []) {

@@ -58,6 +58,12 @@ async function validateManifest(path, expected) {
   for (const icon of Object.values(manifest.icons || {})) {
     await requireFile(join(root, icon), "extension icon");
   }
+  const popup = manifest.action?.default_popup;
+  if (!popup) fail(path + ": missing enhancement jobs popup");
+  const popupHtml = await readFile(join(root, popup), "utf8");
+  for (const [, asset] of popupHtml.matchAll(/(?:src|href)="([^"]+)"/g)) {
+    await requireFile(join(root, dirname(popup), asset), `${path} popup asset`);
+  }
   if (manifest.action?.default_icon) {
     await requireFile(join(root, manifest.action.default_icon), "toolbar icon");
   }

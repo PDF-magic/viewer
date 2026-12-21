@@ -61,11 +61,20 @@ if (!hasMimeHandler) {
   );
 }
 
-chrome.action.onClicked.addListener((tab) => {
-  if (!hasMimeHandler && tab.id != null && isLikelyPdfUrl(tab.url)) {
-    void openInViewer(tab.id, tab.url);
-  }
+chrome.runtime.onMessage?.addListener((message, sender, respond) => {
+  if (!["pdf-magic:can-open-current", "pdf-magic:open-current"].includes(message?.type) ||
+      sender.url !== chrome.runtime.getURL(`${sourcePrefix}popup/enhancement.html`) ||
+      !Number.isInteger(message.tabId)) return;
+  chrome.tabs.get(message.tabId).then(async (tab) => {
+    const safe = !hasMimeHandler && tab.active && isLikelyPdfUrl(tab.url) &&
+      /^(https?|file):$/.test(new URL(tab.url).protocol);
+    if (!safe) return false;
+    if (message.type === "pdf-magic:open-current") await openInViewer(tab.id, tab.url);
+    return true;
+  }).then(respond, () => respond(false));
+  return true;
 });
+
 
 
 // Relay one explicit PDF-summary request at a time, without storage quotas or

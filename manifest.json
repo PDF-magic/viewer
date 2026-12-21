@@ -46,7 +46,8 @@
     "128": "src/assets/luna-mark.png"
   },
   "action": {
-    "default_title": "Open in dark PDF viewer",
+    "default_title": "PDF Magic enhancement jobs",
+    "default_popup": "src/popup/enhancement.html",
     "default_icon": "src/assets/luna-mark.png"
   },
   "mime_types_handler": {

@@ -1,3 +1,4 @@
+import { trackEnhancement } from "../../src/viewer/enhancement/jobs.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -66,6 +67,7 @@ function fixture(responseForAction) {
     },
   };
   const context = vm.createContext({
+    trackEnhancement: () => trackEnhancement(null),
     URL, MutationObserver: class { observe() {} },
     setTimeout() {}, clearTimeout() {},
     btoa: (value) => Buffer.from(value, "binary").toString("base64"),
