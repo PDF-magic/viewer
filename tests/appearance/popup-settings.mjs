@@ -4,24 +4,25 @@ import test from "node:test";
 import vm from "node:vm";
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
-const home = read("src/home.html");
+const popup = read("src/popup/enhancement.html");
 const viewer = read("src/viewer.html");
-const settings = read("src/home/settings.js").replace(/^import .*;\n/, "");
+const settings = read("src/popup/settings.js").replace(/^import .*;\n/, "");
 
 async function setup({ relative = "true", dark = false, failWrite = false } = {}) {
   const dateKey = "pdf-viewer-relative-dates";
   const htmlKey = "pdf-viewer-sec-comment-dark-mode";
   const fields = {
+    "#scrollbar-follows-minimap": { addEventListener(_, handler) { this.change = handler; } },
     "#relative-metadata-dates": { addEventListener(_, handler) { this.change = handler; } },
     "#sec-comment-dark-mode": { disabled: true, addEventListener(_, handler) { this.change = handler; } },
     "#settings-status": { textContent: "" },
   };
   const storage = new Map([[dateKey, relative], [htmlKey, dark]]);
-  let browserChanged;
+  const browserListeners = [];
   let extensionChanged;
   const context = {
     document: { querySelector: (selector) => fields[selector] },
-    window: { addEventListener(_, handler) { browserChanged = handler; } },
+    window: { addEventListener(_, handler) { browserListeners.push(handler); } },
     localStorage: {
       getItem: (key) => storage.get(key),
       setItem: (key, value) => storage.set(key, value),
@@ -38,20 +39,30 @@ async function setup({ relative = "true", dark = false, failWrite = false } = {}
     } },
   };
   await vm.runInNewContext(`(async()=>{ ${settings} })()`, context);
-  return { fields, storage, browserChanged, extensionChanged, dateKey, htmlKey };
+  return { fields, storage, browserChanged: event => browserListeners.forEach(handler => handler(event)), extensionChanged, dateKey, htmlKey };
 }
 
-test("Home owns all three controls, with no copies in a PDF tools menu", () => {
-  for (const id of ["relative-metadata-dates", "sec-comment-dark-mode", "home-accent-settings"]) {
-    assert.ok(home.includes(`id="${id}"`));
+test("Popup owns all four controls, with no copies in a PDF tools menu", () => {
+  for (const id of ["relative-metadata-dates", "sec-comment-dark-mode", "home-accent-settings", "scrollbar-follows-minimap"]) {
+    assert.ok(popup.includes(`id="${id}"`));
     assert.ok(!viewer.includes(`id="${id}"`));
   }
-  assert.equal(JSON.parse(read("manifest.json")).options_ui.page, "src/home.html");
-  assert.match(read("src/popup/enhancement.html"), /href="\.\.\/home\.html"[^>]*>Settings</);
+  const manifest = JSON.parse(read("manifest.json"));
+  assert.equal(manifest.action.default_popup, "src/popup/enhancement.html");
+  assert.equal(manifest.options_ui, undefined);
+  assert.match(popup, /<h1 id="settings-title">Settings<\/h1>/);
+  assert.match(popup, /<h1 id="jobs-title">Enhancement jobs<\/h1>/);
+  assert.doesNotMatch(popup, /<details\b/);
+  assert.match(popup, /src="settings.js"/);
 });
 
-test("Home reuses saved date and HTML preferences and reacts to other tabs", async () => {
+test("Popup reuses saved date and HTML preferences and reacts to other tabs", async () => {
   const { fields, storage, browserChanged, extensionChanged, dateKey, htmlKey } = await setup();
+  const scrollbar = fields["#scrollbar-follows-minimap"];
+  assert.equal(scrollbar.checked, false);
+  scrollbar.checked = true;
+  scrollbar.change();
+  assert.equal(storage.get("pdf-viewer-scrollbar-follows-minimap"), "true");
   const date = fields["#relative-metadata-dates"];
   const html = fields["#sec-comment-dark-mode"];
   assert.equal(date.checked, true);

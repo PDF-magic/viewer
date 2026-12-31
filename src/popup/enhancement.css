@@ -1,7 +1,20 @@
 :root { color-scheme: light dark; font: 14px/1.45 system-ui, sans-serif; }
 body { margin: 0; width: 480px; }
 main { padding: 1rem; overflow-wrap: anywhere; }
-header { display: flex; align-items: baseline; justify-content: space-between; gap: .7rem; }
+#settings-title { margin-bottom: .6rem; }
+section[aria-labelledby="jobs-title"] { margin-top: 1rem; }
+.setting, .accent-color-setting {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  padding: .65rem 0;
+  border-top: 1px solid color-mix(in srgb, CanvasText 20%, transparent);
+}
+
+.setting span, .accent-color-setting span { flex: 1; }
+.setting small { display: block; color: color-mix(in srgb, CanvasText 76%, Canvas); }
+.setting input { accent-color: var(--accent); width: 1.1rem; height: 1.1rem; }
+#settings-status:empty { display: none; }
 h1 { font-size: 1.2rem; margin: 0 0 .7rem; }
 h2 { font-size: .95rem; margin: .9rem 0 .4rem; }
 ul { padding: 0; margin: 0; list-style: none; max-height: 16rem; overflow-y: auto; }

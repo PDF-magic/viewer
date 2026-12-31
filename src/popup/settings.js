@@ -1,18 +1,24 @@
 import "../viewer/theme/accent/index.js";
 
-const dateKey = "pdf-viewer-relative-dates";
 const htmlKey = "pdf-viewer-sec-comment-dark-mode";
-const dates = document.querySelector("#relative-metadata-dates");
 const darkHtml = document.querySelector("#sec-comment-dark-mode");
 const status = document.querySelector("#settings-status");
 
-dates.checked = localStorage.getItem(dateKey) === "true";
-dates.addEventListener("change", () => {
-  localStorage.setItem(dateKey, String(dates.checked));
-});
-window.addEventListener("storage", ({ key, newValue }) => {
-  if (key === dateKey || key === null) dates.checked = newValue === "true";
-});
+const localPreferences = [
+  ["#relative-metadata-dates", "pdf-viewer-relative-dates"],
+  ["#scrollbar-follows-minimap", "pdf-viewer-scrollbar-follows-minimap"],
+];
+
+for (const [selector, key] of localPreferences) {
+  const checkbox = document.querySelector(selector);
+  checkbox.checked = localStorage.getItem(key) === "true";
+  checkbox.addEventListener("change", () => {
+    localStorage.setItem(key, String(checkbox.checked));
+  });
+  window.addEventListener("storage", (event) => {
+    if (event.key === key || event.key === null) checkbox.checked = event.newValue === "true";
+  });
+}
 
 function applyHtmlPreference(value) {
   darkHtml.checked = value !== false;

@@ -18,7 +18,6 @@ const minimapSwapSideButton = document.querySelector("#minimap-swap-side");
 const minimapCollapseButton = document.querySelector("#minimap-collapse");
 const minimapPageTabsButton = document.querySelector("#minimap-page-tabs-toggle");
 const pageTabsOptIn = document.querySelector("#page-tabs-opt-in");
-const scrollbarFollowsMinimap = document.querySelector("#scrollbar-follows-minimap");
 const leftScrollbar = document.querySelector("#left-scrollbar");
 
 const MINIMAP_STORAGE_KEY = "pdf-viewer-show-minimap";
@@ -228,14 +227,10 @@ function setMinimapCollapsed(collapsed, persist = true) {
   }
 }
 
-function setScrollbarFollowsMinimap(enabled, persist = true) {
-  scrollbarFollowsMinimap.checked = enabled;
+function setScrollbarFollowsMinimap(enabled) {
   updateMinimapLayout(() => {
     document.documentElement.classList.toggle("scrollbar-follows-minimap", enabled);
   });
-  if (persist) {
-    localStorage.setItem(SCROLLBAR_FOLLOWS_MINIMAP_STORAGE_KEY, String(enabled));
-  }
 }
 
 function syncLeftScrollbar() {
@@ -975,8 +970,10 @@ minimapCollapseButton?.addEventListener("click", () => {
 });
 minimapPageTabsButton?.addEventListener("click", () => setPageTabsEnabled(!pageTabsEnabled()));
 pageTabsOptIn?.addEventListener("change", () => setPageTabsOptIn(pageTabsOptIn.checked));
-scrollbarFollowsMinimap?.addEventListener("change", () => {
-  setScrollbarFollowsMinimap(scrollbarFollowsMinimap.checked);
+window.addEventListener("storage", ({ key, newValue }) => {
+  if (key === SCROLLBAR_FOLLOWS_MINIMAP_STORAGE_KEY || key === null) {
+    setScrollbarFollowsMinimap(newValue === "true");
+  }
 });
 const storedMinimapPreference = localStorage.getItem(MINIMAP_STORAGE_KEY);
 const storedMinimapMode = localStorage.getItem(MINIMAP_MODE_STORAGE_KEY);
@@ -993,9 +990,7 @@ setMinimapSide(storedMinimapSide === "left" ? "left" : "right", false);
 // that legacy choice to a collapsible sidebar that can always be reopened.
 setMinimapCollapsed(storedMinimapCollapsed === "true" ||
   (storedMinimapCollapsed === null && storedMinimapPreference === "false"), false);
-if (scrollbarFollowsMinimap) {
-  setScrollbarFollowsMinimap(localStorage.getItem(SCROLLBAR_FOLLOWS_MINIMAP_STORAGE_KEY) === "true", false);
-}
+setScrollbarFollowsMinimap(localStorage.getItem(SCROLLBAR_FOLLOWS_MINIMAP_STORAGE_KEY) === "true");
 setMinimapEnabled(true);
 setPageTabsOptIn(pageTabsOptedIn, false);
 setPageTabsEnabled(pageTabsOptedIn && storedPageTabs === "true", false);
