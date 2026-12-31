@@ -4,9 +4,9 @@ import test from "node:test";
 import vm from "node:vm";
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
-const home = read("src/home.html");
+const popup = read("src/popup/enhancement.html");
 const viewer = read("src/viewer.html");
-const settings = read("src/home/settings.js").replace(/^import .*;\n/, "");
+const settings = read("src/popup/settings.js").replace(/^import .*;\n/, "");
 
 async function setup({ relative = "true", dark = false, failWrite = false } = {}) {
   const dateKey = "pdf-viewer-relative-dates";
@@ -41,16 +41,19 @@ async function setup({ relative = "true", dark = false, failWrite = false } = {}
   return { fields, storage, browserChanged, extensionChanged, dateKey, htmlKey };
 }
 
-test("Home owns all three controls, with no copies in a PDF tools menu", () => {
+test("Popup owns all three controls, with no copies in a PDF tools menu", () => {
   for (const id of ["relative-metadata-dates", "sec-comment-dark-mode", "home-accent-settings"]) {
-    assert.ok(home.includes(`id="${id}"`));
+    assert.ok(popup.includes(`id="${id}"`));
     assert.ok(!viewer.includes(`id="${id}"`));
   }
-  assert.equal(JSON.parse(read("manifest.json")).options_ui.page, "src/home.html");
-  assert.match(read("src/popup/enhancement.html"), /href="\.\.\/home\.html"[^>]*>Settings</);
+  const manifest = JSON.parse(read("manifest.json"));
+  assert.equal(manifest.action.default_popup, "src/popup/enhancement.html");
+  assert.equal(manifest.options_ui, undefined);
+  assert.match(popup, /<summary>Settings<\/summary>/);
+  assert.match(popup, /src="settings.js"/);
 });
 
-test("Home reuses saved date and HTML preferences and reacts to other tabs", async () => {
+test("Popup reuses saved date and HTML preferences and reacts to other tabs", async () => {
   const { fields, storage, browserChanged, extensionChanged, dateKey, htmlKey } = await setup();
   const date = fields["#relative-metadata-dates"];
   const html = fields["#sec-comment-dark-mode"];

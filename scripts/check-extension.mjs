@@ -48,14 +48,6 @@ async function validateManifest(path, expected) {
     if (/^https?:\/\//i.test(asset)) continue;
     await requireFile(join(root, dirname(pdfHandler.handler_url), asset), `${path} viewer asset`);
   }
-  const optionsPage = manifest.options_ui?.page;
-  if (optionsPage !== expected.options || !manifest.options_ui?.open_in_tab) {
-    fail(`${path}: expected Viewer Home options page ${expected.options}`);
-  }
-  const optionsHtml = await readFile(join(root, optionsPage), "utf8");
-  for (const [, asset] of optionsHtml.matchAll(/(?:src|href)="([^"]+)"/g)) {
-    await requireFile(join(root, dirname(optionsPage), asset), `${path} options asset`);
-  }
   for (const contentScript of manifest.content_scripts || []) {
     for (const asset of [...(contentScript.js || []), ...(contentScript.css || [])]) {
       await requireFile(join(root, asset), `${path} content script asset`);
@@ -67,7 +59,9 @@ async function validateManifest(path, expected) {
     await requireFile(join(root, icon), "extension icon");
   }
   const popup = manifest.action?.default_popup;
-  if (!popup) fail(path + ": missing enhancement jobs popup");
+  if (popup !== expected.popup || manifest.options_ui || manifest.options_page) {
+    fail(`${path}: expected settings in the toolbar popup ${expected.popup}`);
+  }
   const popupHtml = await readFile(join(root, popup), "utf8");
   for (const [, asset] of popupHtml.matchAll(/(?:src|href)="([^"]+)"/g)) {
     await requireFile(join(root, dirname(popup), asset), `${path} popup asset`);
@@ -104,13 +98,13 @@ async function validateManifest(path, expected) {
 await validateManifest("manifest.json", {
   worker: "src/background.js",
   handler: "src/viewer.html",
-  options: "src/home.html",
+  popup: "src/popup/enhancement.html",
 });
 
 await validateManifest("dist/manifest.json", {
   worker: "background.js",
   handler: "viewer.html",
-  options: "home.html",
+  popup: "popup/enhancement.html",
 });
 
 for (const path of [
