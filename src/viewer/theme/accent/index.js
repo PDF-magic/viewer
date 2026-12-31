@@ -10,7 +10,7 @@ accentStylesheet.href = new URL("./index.css", import.meta.url).href;
 document.head.append(accentStylesheet);
 
 const root = document.documentElement;
-const toolsMenu = document.querySelector("#tools-menu");
+const accentSettings = document.querySelector("#home-accent-settings");
 let accentColorInput;
 let accentHexInput;
 
@@ -28,12 +28,12 @@ function applyAccentColor(value) {
 }
 
 function createAccentColorSetting(color) {
-  if (!toolsMenu) {
+  if (!accentSettings) {
     return;
   }
 
   const label = document.createElement("div");
-  label.className = "tool-button accent-color-setting";
+  label.className = "accent-color-setting";
   label.title = "Choose the viewer accent color";
 
   const text = document.createElement("span");
@@ -79,12 +79,7 @@ function createAccentColorSetting(color) {
   });
   label.append(text, accentHexInput, accentColorInput);
 
-  const firstSetting = toolsMenu.querySelector(".tool-toggle");
-  if (firstSetting) {
-    toolsMenu.insertBefore(label, firstSetting);
-  } else {
-    toolsMenu.append(label);
-  }
+  accentSettings.append(label);
 }
 
 async function initializeAccentColor() {

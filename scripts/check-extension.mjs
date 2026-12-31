@@ -48,6 +48,14 @@ async function validateManifest(path, expected) {
     if (/^https?:\/\//i.test(asset)) continue;
     await requireFile(join(root, dirname(pdfHandler.handler_url), asset), `${path} viewer asset`);
   }
+  const optionsPage = manifest.options_ui?.page;
+  if (optionsPage !== expected.options || !manifest.options_ui?.open_in_tab) {
+    fail(`${path}: expected Viewer Home options page ${expected.options}`);
+  }
+  const optionsHtml = await readFile(join(root, optionsPage), "utf8");
+  for (const [, asset] of optionsHtml.matchAll(/(?:src|href)="([^"]+)"/g)) {
+    await requireFile(join(root, dirname(optionsPage), asset), `${path} options asset`);
+  }
   for (const contentScript of manifest.content_scripts || []) {
     for (const asset of [...(contentScript.js || []), ...(contentScript.css || [])]) {
       await requireFile(join(root, asset), `${path} content script asset`);
@@ -96,11 +104,13 @@ async function validateManifest(path, expected) {
 await validateManifest("manifest.json", {
   worker: "src/background.js",
   handler: "src/viewer.html",
+  options: "src/home.html",
 });
 
 await validateManifest("dist/manifest.json", {
   worker: "background.js",
   handler: "viewer.html",
+  options: "home.html",
 });
 
 for (const path of [

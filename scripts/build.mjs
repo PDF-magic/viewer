@@ -15,6 +15,7 @@ manifest.icons = Object.fromEntries(
 );
 manifest.action.default_popup = manifest.action.default_popup.replace(/^src\//, "");
 manifest.action.default_icon = manifest.action.default_icon.replace("src/", "");
+manifest.options_ui.page = manifest.options_ui.page.replace(/^src\//, "");
 
 for (const contentScript of manifest.content_scripts || []) {
   contentScript.js = contentScript.js?.map((script) => script.replace(/^src\//, ""));

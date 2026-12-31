@@ -50,6 +50,10 @@
     "default_popup": "src/popup/enhancement.html",
     "default_icon": "src/assets/luna-mark.png"
   },
+  "options_ui": {
+    "page": "src/home.html",
+    "open_in_tab": true
+  },
   "mime_types_handler": {
     "application/pdf": {
       "handler_url": "src/viewer.html",

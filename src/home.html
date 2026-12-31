@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PDF Magic Viewer Home</title>
+  <link rel="stylesheet" href="home/settings.css" />
+  <script type="module" src="home/settings.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="product">PDF Magic Viewer</p>
+      <h1>Home</h1>
+    </header>
+    <section aria-labelledby="appearance-heading">
+      <h2 id="appearance-heading">Appearance</h2>
+      <p>These preferences apply across documents.</p>
+      <label class="setting">
+        <span>Relative dates <small>Show PDF creation and modification dates as elapsed time.</small></span>
+        <input id="relative-metadata-dates" type="checkbox" />
+      </label>
+      <label class="setting">
+        <span>Darken basic HTML pages <small>Apply dark mode to eligible plain HTML pages, including Commission filings.</small></span>
+        <input id="sec-comment-dark-mode" type="checkbox" disabled />
+      </label>
+      <div id="home-accent-settings"></div>
+      <p id="settings-status" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>
