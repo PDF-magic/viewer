@@ -1,9 +1,8 @@
 :root { color-scheme: light dark; font: 14px/1.45 system-ui, sans-serif; }
 body { margin: 0; width: 480px; }
 main { padding: 1rem; overflow-wrap: anywhere; }
-details { margin-bottom: 1rem; }
-summary { cursor: pointer; font-weight: 600; }
-details[open] summary { margin-bottom: .6rem; }
+#settings-title { margin-bottom: .6rem; }
+section[aria-labelledby="jobs-title"] { margin-top: 1rem; }
 .setting, .accent-color-setting {
   display: flex;
   gap: 0.65rem;

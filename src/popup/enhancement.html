@@ -4,8 +4,8 @@
 <title>PDF Magic enhancement jobs</title><link rel="stylesheet" href="enhancement.css"></head>
 <body>
 <main>
-<details>
-  <summary>Settings</summary>
+<section aria-labelledby="settings-title">
+  <h1 id="settings-title">Settings</h1>
   <label class="setting">
     <span>Relative dates <small>Show PDF creation and modification dates as elapsed time.</small></span>
     <input id="relative-metadata-dates" type="checkbox" />
@@ -14,15 +14,21 @@
     <span>Darken basic HTML pages <small>Apply dark mode to eligible plain HTML pages, including Commission filings.</small></span>
     <input id="sec-comment-dark-mode" type="checkbox" disabled />
   </label>
+  <label class="setting">
+    <span>Scrollbar follows minimap <small>When the minimap is collapsed, put the vertical scrollbar on the same side.</small></span>
+    <input id="scrollbar-follows-minimap" type="checkbox" />
+  </label>
   <div id="home-accent-settings"></div>
   <p id="settings-status" role="status"></p>
-</details>
-<h1>Enhancement jobs</h1>
+</section>
+<section aria-labelledby="jobs-title">
+<h1 id="jobs-title">Enhancement jobs</h1>
 <p id="status" role="status">Loading enhancement status…</p>
 <section aria-labelledby="active-title"><h2 id="active-title">In progress</h2><ul id="active"></ul></section>
 <section aria-labelledby="recent-title"><h2 id="recent-title">Recent</h2><ul id="recent"></ul></section>
 <button type="button" id="open" hidden>Open current PDF in Viewer</button>
 <p class="note">Shows jobs started by this extension during this browser session.</p>
+</section>
 </main><script type="module" src="settings.js"></script>
 <script type="module" src="enhancement.js"></script>
 </body></html>
