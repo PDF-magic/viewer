@@ -56,8 +56,8 @@ test("Popup owns the settings controls, with no copies in a PDF tools menu", () 
   const manifest = JSON.parse(read("manifest.json"));
   assert.equal(manifest.action.default_popup, "src/popup/enhancement.html");
   assert.equal(manifest.options_ui, undefined);
-  assert.match(popup, /<h1 id="settings-title">Settings<\/h1>/);
-  assert.match(popup, /<h1 id="jobs-title">Enhancement jobs<\/h1>/);
+  assert.match(popup, /<h1><img src="..\/assets\/luna-mark\.png"[^>]*>PDF Viewer<\/h1>/);
+  assert.match(popup, /aria-controls="jobs" aria-selected="true">Enhancements<\/button>/);
   assert.doesNotMatch(popup, /<details\b/);
   assert.match(popup, /src="settings.js"/);
 });
