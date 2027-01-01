@@ -31,7 +31,6 @@ function fixture(count, height = 900, initialPreferences = {}) {
       if (this.capturedPointer === pointerId) this.capturedPointer = null;
     } };
   const viewport = { style: {} };
-  const optIn = { checked: false, addEventListener(type, callback) { listeners[`opt-in-${type}`] = callback; } };
   const pageTabsButton = {
     hidden: true,
     setAttribute() {},
@@ -46,7 +45,7 @@ function fixture(count, height = 900, initialPreferences = {}) {
   };
   const elements = { '#viewer': { querySelectorAll: () => pages }, '#minimap': track,
     '#minimap-pages': minimapPageContainer, '#minimap-viewport': viewport,
-    '#page-tabs-opt-in': optIn, '#minimap-page-tabs-toggle': pageTabsButton };
+    '#minimap-page-tabs-toggle': pageTabsButton };
   const classes = new Set();
   const document = { querySelector: selector => elements[selector],
     documentElement: { scrollHeight: count * 1420, classList: {
@@ -70,7 +69,7 @@ function fixture(count, height = 900, initialPreferences = {}) {
   vm.runInContext(source, context);
   const sync = () => vm.runInContext('syncMinimap()', context);
   sync();
-  return { window, windowEvents, windowListeners, pages, tiles, track, viewport, optIn, pageTabsButton, classes, storedValues, context, sync, listeners, minimapPageContainer };
+  return { window, windowEvents, windowListeners, pages, tiles, track, viewport, pageTabsButton, classes, storedValues, context, sync, listeners, minimapPageContainer };
 }
 
 test('switching to local view keeps thumbnails unclipped at the middle and end', () => {
@@ -656,30 +655,23 @@ test('local minimap keeps natural thumbnail scale and moves the page background'
 
 test('numbered page tabs require opt-in and remain dismissible without losing the option', () => {
   const f = fixture(5);
-  assert.equal(f.optIn.checked, false, 'default setting is off');
   assert.equal(f.pageTabsButton.hidden, true, 'the № control is hidden until opted in');
   assert.equal(f.classes.has('minimap-page-tabs'), false);
   assert.equal(f.storedValues.has('pdf-viewer-page-tabs-opt-in'), false, 'load does not implicitly opt in');
 
-  f.optIn.checked = true;
-  f.listeners['opt-in-change']();
+  f.windowListeners.storage({ key: 'pdf-viewer-page-tabs-opt-in', newValue: 'true' });
   assert.equal(f.pageTabsButton.hidden, false);
   assert.equal(f.classes.has('minimap-page-tabs'), true);
-  assert.equal(f.storedValues.get('pdf-viewer-page-tabs-opt-in'), 'true');
-  assert.equal(f.storedValues.get('pdf-viewer-page-tabs'), 'true');
 
   f.listeners['page-tabs-click']();
   assert.equal(f.classes.has('minimap-page-tabs'), false, '№ switches back to the minimap');
-  assert.equal(f.optIn.checked, true, 'the feature stays available when viewing thumbnails');
+  assert.equal(f.pageTabsButton.hidden, false);
   f.listeners['page-tabs-click']();
   assert.equal(f.classes.has('minimap-page-tabs'), true);
 
-  f.optIn.checked = false;
-  f.listeners['opt-in-change']();
+  f.windowListeners.storage({ key: 'pdf-viewer-page-tabs-opt-in', newValue: 'false' });
   assert.equal(f.pageTabsButton.hidden, true);
   assert.equal(f.classes.has('minimap-page-tabs'), false);
-  assert.equal(f.storedValues.get('pdf-viewer-page-tabs-opt-in'), 'false');
-  assert.equal(f.storedValues.get('pdf-viewer-page-tabs'), 'false');
 });
 
 test('numbered page tab availability and mode restore independently', () => {
@@ -687,7 +679,6 @@ test('numbered page tab availability and mode restore independently', () => {
     'pdf-viewer-page-tabs-opt-in': 'true',
     'pdf-viewer-page-tabs': 'true',
   });
-  assert.equal(enabled.optIn.checked, true);
   assert.equal(enabled.pageTabsButton.hidden, false);
   assert.equal(enabled.classes.has('minimap-page-tabs'), true);
 
@@ -695,7 +686,6 @@ test('numbered page tab availability and mode restore independently', () => {
     'pdf-viewer-page-tabs-opt-in': 'true',
     'pdf-viewer-page-tabs': 'false',
   });
-  assert.equal(thumbnails.optIn.checked, true);
   assert.equal(thumbnails.pageTabsButton.hidden, false);
   assert.equal(thumbnails.classes.has('minimap-page-tabs'), false);
 
@@ -703,20 +693,17 @@ test('numbered page tab availability and mode restore independently', () => {
     'pdf-viewer-page-tabs-opt-in': 'false',
     'pdf-viewer-page-tabs': 'true',
   });
-  assert.equal(disabled.optIn.checked, false);
   assert.equal(disabled.pageTabsButton.hidden, true);
   assert.equal(disabled.classes.has('minimap-page-tabs'), false);
 
   const legacy = fixture(5, 900, { 'pdf-viewer-page-tabs': 'true' });
-  assert.equal(legacy.optIn.checked, true, 'respect existing explicit use of the tab mode');
   assert.equal(legacy.classes.has('minimap-page-tabs'), true);
 });
 
 test('numbered page-tab opt-in expands a previously hidden legacy minimap', () => {
   const f = fixture(5, 900, { 'pdf-viewer-show-minimap': 'false' });
   assert.equal(f.classes.has('minimap-collapsed'), true);
-  f.optIn.checked = true;
-  f.listeners['opt-in-change']();
+  f.windowListeners.storage({ key: 'pdf-viewer-page-tabs-opt-in', newValue: 'true' });
   assert.equal(f.classes.has('minimap-collapsed'), false);
   assert.equal(f.classes.has('minimap-page-tabs'), true);
 });

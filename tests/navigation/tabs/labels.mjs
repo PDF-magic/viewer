@@ -58,8 +58,8 @@ test("right-side rail integrates with the viewer and persists its own preference
   assert.match(viewerSource, /pdf-viewer-page-changed/);
 });
 
-test("numbered page tabs expose an opt-in under More PDF tools", () => {
-  assert.match(viewerMarkup, /id="tools-menu"[\s\S]*id="page-tabs-opt-in" class="checkbox-input" type="checkbox"/);
+test("numbered page tabs expose an opt-in in the popout", () => {
+  assert.doesNotMatch(viewerMarkup, /id="page-tabs-opt-in"/);
   assert.match(viewerMarkup, /id="minimap-page-tabs-toggle"[\s\S]*?hidden/);
   assert.match(minimapSource, /PAGE_TABS_OPT_IN_STORAGE_KEY = "pdf-viewer-page-tabs-opt-in"/);
   assert.match(minimapSource, /pageTabsOptedIn && storedPageTabs === "true"/);

@@ -14,11 +14,37 @@
     <span>Darken basic HTML pages <small>Apply dark mode to eligible plain HTML pages, including Commission filings.</small></span>
     <input id="sec-comment-dark-mode" type="checkbox" disabled />
   </label>
-  <label class="setting">
-    <span>Scrollbar follows minimap <small>When the minimap is collapsed, put the vertical scrollbar on the same side.</small></span>
-    <input id="scrollbar-follows-minimap" type="checkbox" />
-  </label>
   <div id="home-accent-settings"></div>
+  <section aria-labelledby="minimap-title">
+    <h2 id="minimap-title">Minimap</h2>
+    <label class="setting">
+      <span>Enable numbered page tabs <small>Jump to a page by number. Use the sidebar button to switch back to thumbnails.</small></span>
+      <input id="page-tabs-opt-in" type="checkbox" />
+    </label>
+    <label class="setting">
+      <span>Scrollbar follows minimap <small>When the minimap is collapsed, put the vertical scrollbar on the same side.</small></span>
+      <input id="scrollbar-follows-minimap" type="checkbox" />
+    </label>
+  </section>
+  <section aria-labelledby="copy-title">
+    <h2 id="copy-title">Copy &amp; references</h2>
+    <label class="setting">
+      <span>Join tagged paragraph lines on copy <small>Join lines within tagged paragraphs and keep headings and paragraphs separate.</small></span>
+      <input id="copy-tagged-paragraphs" type="checkbox" checked />
+    </label>
+    <label class="setting">
+      <span>Copy selection as Markdown <small>Keep bold and italics. Clicking a footnote reference also copies the note as Markdown.</small></span>
+      <input id="copy-as-markdown" type="checkbox" />
+    </label>
+    <label class="setting">
+      <span>Automatically copy selected text <small>Copy text when you finish selecting it with the pointer.</small></span>
+      <input id="copy-on-select" type="checkbox" />
+    </label>
+    <label class="setting">
+      <span>Click to jump to references <small>Follow footnote, page, and section references in PDF text.</small></span>
+      <input id="clickable-references" type="checkbox" checked />
+    </label>
+  </section>
   <p id="settings-status" role="status"></p>
 </section>
 <section aria-labelledby="jobs-title">

@@ -17,7 +17,6 @@ const minimapModeIcon = document.querySelector("#minimap-mode-icon");
 const minimapSwapSideButton = document.querySelector("#minimap-swap-side");
 const minimapCollapseButton = document.querySelector("#minimap-collapse");
 const minimapPageTabsButton = document.querySelector("#minimap-page-tabs-toggle");
-const pageTabsOptIn = document.querySelector("#page-tabs-opt-in");
 const leftScrollbar = document.querySelector("#left-scrollbar");
 
 const MINIMAP_STORAGE_KEY = "pdf-viewer-show-minimap";
@@ -176,13 +175,11 @@ function setPageTabsEnabled(enabled, persist = true) {
 }
 
 function setPageTabsOptIn(enabled, persist = true) {
-  pageTabsOptIn.checked = enabled;
   if (minimapPageTabsButton) minimapPageTabsButton.hidden = !enabled;
 
   if (persist) {
-    localStorage.setItem(PAGE_TABS_OPT_IN_STORAGE_KEY, String(enabled));
     if (enabled && minimapCollapsed()) setMinimapCollapsed(false);
-    setPageTabsEnabled(enabled);
+    setPageTabsEnabled(enabled, false);
   }
 }
 
@@ -969,8 +966,10 @@ minimapCollapseButton?.addEventListener("click", () => {
   setMinimapCollapsed(!minimapCollapsed());
 });
 minimapPageTabsButton?.addEventListener("click", () => setPageTabsEnabled(!pageTabsEnabled()));
-pageTabsOptIn?.addEventListener("change", () => setPageTabsOptIn(pageTabsOptIn.checked));
 window.addEventListener("storage", ({ key, newValue }) => {
+  if (key === PAGE_TABS_OPT_IN_STORAGE_KEY || key === null) {
+    setPageTabsOptIn(newValue === "true");
+  }
   if (key === SCROLLBAR_FOLLOWS_MINIMAP_STORAGE_KEY || key === null) {
     setScrollbarFollowsMinimap(newValue === "true");
   }

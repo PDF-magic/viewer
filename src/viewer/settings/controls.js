@@ -2,11 +2,8 @@ import { referenceClicksEnabled } from "../navigation/clickable-reference-links.
 const THEME_STORAGE_KEY = "pdf-viewer-theme";
 const CLICKABLE_REFERENCES_STORAGE_KEY = "pdf-viewer-clickable-references";
 const PRINTED_PAGE_JUMP_STORAGE_KEY = "pdf-viewer-printed-page-jump";
-const MARKDOWN_COPY_STORAGE_KEY = "pdf-viewer-copy-as-markdown";
-const TAGGED_PARAGRAPH_COPY_STORAGE_KEY = "pdf-viewer-copy-tagged-paragraphs";
 const TWO_PAGE_STORAGE_KEY = "pdf-viewer-two-page-view";
 const OFFSET_COVER_STORAGE_KEY = "pdf-viewer-offset-cover";
-const AUTO_COPY_SELECTION_STORAGE_KEY = "pdf-viewer-copy-on-select";
 const STUDIO_GREEN = "#43af49";
 
 
@@ -48,15 +45,14 @@ themeObserver.observe(document.documentElement, {
 });
 
 function installClickableReferencesSetting() {
-  const input = document.querySelector("#clickable-references");
-  if (!input) return;
-  const apply = (enabled, persist = true) => {
-    input.checked = enabled;
+  const apply = () => {
+    const enabled = referenceClicksEnabled(localStorage.getItem(CLICKABLE_REFERENCES_STORAGE_KEY));
     document.documentElement.classList.toggle("clickable-references-disabled", !enabled);
-    if (persist) localStorage.setItem(CLICKABLE_REFERENCES_STORAGE_KEY, String(enabled));
   };
-  apply(referenceClicksEnabled(localStorage.getItem(CLICKABLE_REFERENCES_STORAGE_KEY)), false);
-  input.addEventListener("change", () => apply(input.checked));
+  apply();
+  window.addEventListener("storage", ({ key }) => {
+    if (key === CLICKABLE_REFERENCES_STORAGE_KEY || key === null) apply();
+  });
 }
 
 function installPrintedPageJumpSetting() {
@@ -77,41 +73,8 @@ function installPrintedPageJumpSetting() {
   toggle.addEventListener("change", () => apply(toggle.checked));
 }
 
-function installMarkdownCopySetting() {
-  const toggle = document.querySelector("#copy-as-markdown");
-  if (!toggle) return;
-  styleSettingCheckbox(toggle);
-  toggle.checked = localStorage.getItem(MARKDOWN_COPY_STORAGE_KEY) === "true";
-  toggle.addEventListener("change", () => {
-    localStorage.setItem(MARKDOWN_COPY_STORAGE_KEY, String(toggle.checked));
-  });
-}
-
-function installTaggedParagraphCopySetting() {
-  const toggle = document.querySelector("#copy-tagged-paragraphs");
-  if (!toggle) return;
-  styleSettingCheckbox(toggle);
-  toggle.checked = localStorage.getItem(TAGGED_PARAGRAPH_COPY_STORAGE_KEY) !== "false";
-  toggle.addEventListener("change", () => {
-    localStorage.setItem(TAGGED_PARAGRAPH_COPY_STORAGE_KEY, String(toggle.checked));
-  });
-}
-
-function installAutoCopySelectionSetting() {
-  const toggle = document.querySelector("#copy-on-select");
-  if (!toggle) return;
-  styleSettingCheckbox(toggle);
-  toggle.checked = localStorage.getItem(AUTO_COPY_SELECTION_STORAGE_KEY) === "true";
-  toggle.addEventListener("change", () => {
-    localStorage.setItem(AUTO_COPY_SELECTION_STORAGE_KEY, String(toggle.checked));
-  });
-}
-
 installClickableReferencesSetting();
 installPrintedPageJumpSetting();
-installMarkdownCopySetting();
-installTaggedParagraphCopySetting();
-installAutoCopySelectionSetting();
 syncThemePreference();
 const preserveImageColorsToggle = document.querySelector("#preserve-image-colors");
 if (preserveImageColorsToggle) styleSettingCheckbox(preserveImageColorsToggle);

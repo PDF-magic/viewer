@@ -49,13 +49,13 @@ test("recognize a confirmed raised numeric footnote marker but not body numbers"
   assert.deepEqual(links.map((r) => [r.kind, r.number, r.itemIndex]), [["footnote", 4, 1]]);
 });
 
-test("reference preference is in More PDF tools and only controls inferred links", () => {
+test("reference preference is in the popup and only controls inferred links", () => {
   const markup = readFileSync(new URL("../../src/viewer.html", import.meta.url), "utf8");
   const settings = readFileSync(new URL("../../src/viewer/settings/controls.js", import.meta.url), "utf8");
   const css = readFileSync(new URL("../../src/viewer/rendering/annotation-layer.css", import.meta.url), "utf8");
   const viewer = readFileSync(new URL("../../src/viewer/viewer.js", import.meta.url), "utf8");
   const footnotes = readFileSync(new URL("../../src/viewer/navigation/footnotes/jump.js", import.meta.url), "utf8");
-  assert.match(markup, /id="tools-menu"[\s\S]*id="clickable-references"[^>]*checked/);
+  assert.doesNotMatch(markup, /id="clickable-references"/);
   assert.match(settings, /referenceClicksEnabled\(localStorage\.getItem\(CLICKABLE_REFERENCES_STORAGE_KEY\)\)/);
   assert.match(settings, /classList\.toggle\("clickable-references-disabled", !enabled\)/);
   assert.match(css, /html\.clickable-references-disabled \.clickable-reference-layer\s*\{\s*display: none/);

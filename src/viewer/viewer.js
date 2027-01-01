@@ -10,6 +10,7 @@ import { resolvePdfSource } from "./document/source.js";
 import { readResumedPage, saveResumedPage } from "./document/resume.js";
 import { findSearchMatches } from "./search/matches.js";
 import { PageTextCache } from "./search/text/cache.js";
+import { markdownCopy, taggedParagraphCopy, autoCopy } from "./settings/copy.js";
 import { installMarkdownCopy, markPdfTextStyles, markPdfTextStructure } from "./selection/markdown/copy.js";
 import { installParagraphDoubleClick } from "./selection/paragraph-double-click.js";
 import { highlightTextLayer, registerSearchText } from "./search/highlight/index.js";
@@ -1452,9 +1453,9 @@ async function downloadPdf() {
 }
 
 function bindControls() {
-  installMarkdownCopy(viewer, document.querySelector("#copy-as-markdown"), document,
-    document.querySelector("#copy-tagged-paragraphs"), document.querySelector("#copy-on-select"));
-  installParagraphDoubleClick(viewer, document.querySelector("#copy-as-markdown"));
+  installMarkdownCopy(viewer, markdownCopy, document,
+    taggedParagraphCopy, autoCopy);
+  installParagraphDoubleClick(viewer, markdownCopy);
   window.addEventListener("pdf-viewer-toast", (event) => {
     if (typeof event.detail?.message === "string") showToast(event.detail.message);
   });

@@ -26,7 +26,7 @@ function makeViewer({ enabled = true, noteText = "A [citation] with *emphasis*."
   };
   const pdfDocument = { numPages: 3, async getPage() { return page; } };
   const nodes = {
-    "#page-number": { value: "2" }, "#copy-as-markdown": toggle,
+    "#page-number": { value: "2" },
   };
   const context = vm.createContext({
     document: { querySelector(selector) { return nodes[selector] ?? null; } },
@@ -44,7 +44,7 @@ function makeViewer({ enabled = true, noteText = "A [citation] with *emphasis*."
     pdfDocumentSessionReady: Promise.resolve({ document: pdfDocument, operators: {} }),
     appendFootnotesForPage(index) { index.push(note); },
     candidateForPage() { return null; },
-    footnoteToMarkdown, Map, Number, Promise, String,
+    markdownCopy: toggle, footnoteToMarkdown, Map, Number, Promise, String,
   });
   vm.runInContext(source, context);
   const flush = async () => {

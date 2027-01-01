@@ -66,11 +66,10 @@ test("standalone footnote form is absent but inline navigation remains available
 test("tools menu groups printed-page search with cross-references and separates image settings", () => {
   const footnoteRefs = markup.indexOf('id="cross-reference-notes"');
   const printedSearch = markup.indexOf('id="printed-page-jump-opt-in"');
-  const settings = markup.indexOf('id="copy-tagged-paragraphs"');
-  const pageTabs = markup.indexOf('id="page-tabs-opt-in"');
-  const imageColors = markup.indexOf('id="preserve-image-colors"');
+  const settings = markup.indexOf('id="preserve-image-colors"');
+
   assert.ok(footnoteRefs >= 0 && footnoteRefs < printedSearch && printedSearch < settings);
-  assert.match(markup.slice(pageTabs, imageColors), /class="menu-separator" role="separator"/);
+  assert.match(markup.slice(printedSearch, settings), /class="menu-separator" role="separator"/);
 });
 
 test("footnote lookup prefers a lower-page note over body text and centered page numbers", () => {

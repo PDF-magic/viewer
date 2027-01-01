@@ -5,18 +5,28 @@ const darkHtml = document.querySelector("#sec-comment-dark-mode");
 const status = document.querySelector("#settings-status");
 
 const localPreferences = [
+  ["#copy-tagged-paragraphs", "pdf-viewer-copy-tagged-paragraphs", true],
+  ["#copy-as-markdown", "pdf-viewer-copy-as-markdown", false],
+  ["#copy-on-select", "pdf-viewer-copy-on-select", false],
+  ["#clickable-references", "pdf-viewer-clickable-references", true],
   ["#relative-metadata-dates", "pdf-viewer-relative-dates"],
+  ["#page-tabs-opt-in", "pdf-viewer-page-tabs-opt-in"],
   ["#scrollbar-follows-minimap", "pdf-viewer-scrollbar-follows-minimap"],
 ];
 
-for (const [selector, key] of localPreferences) {
+for (const [selector, key, defaultOn = false] of localPreferences) {
   const checkbox = document.querySelector(selector);
-  checkbox.checked = localStorage.getItem(key) === "true";
+  const saved = localStorage.getItem(key);
+  checkbox.checked = saved === "true" || (saved === null && defaultOn) ||
+    (selector === "#page-tabs-opt-in" && saved === null && localStorage.getItem("pdf-viewer-page-tabs") === "true");
   checkbox.addEventListener("change", () => {
+    if (selector === "#page-tabs-opt-in") {
+      localStorage.setItem("pdf-viewer-page-tabs", String(checkbox.checked));
+    }
     localStorage.setItem(key, String(checkbox.checked));
   });
   window.addEventListener("storage", (event) => {
-    if (event.key === key || event.key === null) checkbox.checked = event.newValue === "true";
+    if (event.key === key || event.key === null) checkbox.checked = event.newValue === "true" || (event.newValue === null && defaultOn);
   });
 }
 

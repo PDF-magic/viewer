@@ -12,6 +12,11 @@ async function setup({ relative = "true", dark = false, failWrite = false } = {}
   const dateKey = "pdf-viewer-relative-dates";
   const htmlKey = "pdf-viewer-sec-comment-dark-mode";
   const fields = {
+    "#copy-tagged-paragraphs": { addEventListener(_, handler) { this.change = handler; } },
+    "#copy-as-markdown": { addEventListener(_, handler) { this.change = handler; } },
+    "#copy-on-select": { addEventListener(_, handler) { this.change = handler; } },
+    "#clickable-references": { addEventListener(_, handler) { this.change = handler; } },
+    "#page-tabs-opt-in": { addEventListener(_, handler) { this.change = handler; } },
     "#scrollbar-follows-minimap": { addEventListener(_, handler) { this.change = handler; } },
     "#relative-metadata-dates": { addEventListener(_, handler) { this.change = handler; } },
     "#sec-comment-dark-mode": { disabled: true, addEventListener(_, handler) { this.change = handler; } },
@@ -24,7 +29,7 @@ async function setup({ relative = "true", dark = false, failWrite = false } = {}
     document: { querySelector: (selector) => fields[selector] },
     window: { addEventListener(_, handler) { browserListeners.push(handler); } },
     localStorage: {
-      getItem: (key) => storage.get(key),
+      getItem: (key) => storage.get(key) ?? null,
       setItem: (key, value) => storage.set(key, value),
     },
     chrome: { storage: {
@@ -42,8 +47,8 @@ async function setup({ relative = "true", dark = false, failWrite = false } = {}
   return { fields, storage, browserChanged: event => browserListeners.forEach(handler => handler(event)), extensionChanged, dateKey, htmlKey };
 }
 
-test("Popup owns all four controls, with no copies in a PDF tools menu", () => {
-  for (const id of ["relative-metadata-dates", "sec-comment-dark-mode", "home-accent-settings", "scrollbar-follows-minimap"]) {
+test("Popup owns all nine controls, with no copies in a PDF tools menu", () => {
+  for (const id of ["copy-tagged-paragraphs", "copy-as-markdown", "copy-on-select", "clickable-references", "relative-metadata-dates", "sec-comment-dark-mode", "home-accent-settings", "page-tabs-opt-in", "scrollbar-follows-minimap"]) {
     assert.ok(popup.includes(`id="${id}"`));
     assert.ok(!viewer.includes(`id="${id}"`));
   }
@@ -58,6 +63,15 @@ test("Popup owns all four controls, with no copies in a PDF tools menu", () => {
 
 test("Popup reuses saved date and HTML preferences and reacts to other tabs", async () => {
   const { fields, storage, browserChanged, extensionChanged, dateKey, htmlKey } = await setup();
+  assert.equal(fields["#copy-tagged-paragraphs"].checked, true);
+  assert.equal(fields["#clickable-references"].checked, true);
+  assert.equal(fields["#copy-as-markdown"].checked, false);
+  assert.equal(fields["#copy-on-select"].checked, false);
+  const tabs = fields["#page-tabs-opt-in"];
+  tabs.checked = true;
+  tabs.change();
+  assert.equal(storage.get("pdf-viewer-page-tabs-opt-in"), "true");
+  assert.equal(storage.get("pdf-viewer-page-tabs"), "true");
   const scrollbar = fields["#scrollbar-follows-minimap"];
   assert.equal(scrollbar.checked, false);
   scrollbar.checked = true;

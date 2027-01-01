@@ -1,3 +1,4 @@
+import { markdownCopy } from "../../settings/copy.js";
 import { appendFootnotesForPage, candidateForPage, footnoteRulesForPage } from "./index.js";
 import { pdfDocumentSessionReady } from "../../document/session.js";
 import { footnoteToMarkdown } from "../../selection/markdown/copy.js";
@@ -138,7 +139,7 @@ async function jumpToFootnote(rawNumber, originPage = currentPageNumber(), copyM
 window.addEventListener("pdf-viewer-inline-footnote-jump", (event) => {
   const { number, originPage } = event.detail || {};
   if (Number.isSafeInteger(number) && number > 0) {
-    const copyMarkdown = document.querySelector("#copy-as-markdown")?.checked === true;
+    const copyMarkdown = markdownCopy.checked;
     void jumpToFootnote(number, Number.isSafeInteger(originPage) ? originPage : currentPageNumber(), copyMarkdown);
   }
 });
