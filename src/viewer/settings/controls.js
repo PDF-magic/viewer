@@ -76,8 +76,6 @@ function installPrintedPageJumpSetting() {
 installClickableReferencesSetting();
 installPrintedPageJumpSetting();
 syncThemePreference();
-const preserveImageColorsToggle = document.querySelector("#preserve-image-colors");
-if (preserveImageColorsToggle) styleSettingCheckbox(preserveImageColorsToggle);
 
 const TOOLBAR_HEIGHT = 52;
 const PAGE_HORIZONTAL_GUTTER = 32;

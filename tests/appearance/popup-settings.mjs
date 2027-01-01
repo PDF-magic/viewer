@@ -12,6 +12,7 @@ async function setup({ relative = "true", dark = false, failWrite = false } = {}
   const dateKey = "pdf-viewer-relative-dates";
   const htmlKey = "pdf-viewer-sec-comment-dark-mode";
   const fields = {
+    "#preserve-image-colors": { addEventListener(_, handler) { this.change = handler; } },
     "#copy-tagged-paragraphs": { addEventListener(_, handler) { this.change = handler; } },
     "#copy-as-markdown": { addEventListener(_, handler) { this.change = handler; } },
     "#copy-on-select": { addEventListener(_, handler) { this.change = handler; } },
@@ -47,8 +48,8 @@ async function setup({ relative = "true", dark = false, failWrite = false } = {}
   return { fields, storage, browserChanged: event => browserListeners.forEach(handler => handler(event)), extensionChanged, dateKey, htmlKey };
 }
 
-test("Popup owns all nine controls, with no copies in a PDF tools menu", () => {
-  for (const id of ["copy-tagged-paragraphs", "copy-as-markdown", "copy-on-select", "clickable-references", "relative-metadata-dates", "sec-comment-dark-mode", "home-accent-settings", "page-tabs-opt-in", "scrollbar-follows-minimap"]) {
+test("Popup owns the settings controls, with no copies in a PDF tools menu", () => {
+  for (const id of ["preserve-image-colors", "copy-tagged-paragraphs", "copy-as-markdown", "copy-on-select", "clickable-references", "relative-metadata-dates", "sec-comment-dark-mode", "home-accent-settings", "page-tabs-opt-in", "scrollbar-follows-minimap"]) {
     assert.ok(popup.includes(`id="${id}"`));
     assert.ok(!viewer.includes(`id="${id}"`));
   }
@@ -64,6 +65,11 @@ test("Popup owns all nine controls, with no copies in a PDF tools menu", () => {
 test("Popup reuses saved date and HTML preferences and reacts to other tabs", async () => {
   const { fields, storage, browserChanged, extensionChanged, dateKey, htmlKey } = await setup();
   assert.equal(fields["#copy-tagged-paragraphs"].checked, true);
+  const images = fields["#preserve-image-colors"];
+  assert.equal(images.checked, true);
+  images.checked = false;
+  images.change();
+  assert.equal(storage.get("pdf-viewer-preserve-image-colors"), "false");
   assert.equal(fields["#clickable-references"].checked, true);
   assert.equal(fields["#copy-as-markdown"].checked, false);
   assert.equal(fields["#copy-on-select"].checked, false);

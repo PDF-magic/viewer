@@ -5,6 +5,7 @@ const darkHtml = document.querySelector("#sec-comment-dark-mode");
 const status = document.querySelector("#settings-status");
 
 const localPreferences = [
+  ["#preserve-image-colors", "pdf-viewer-preserve-image-colors", true],
   ["#copy-tagged-paragraphs", "pdf-viewer-copy-tagged-paragraphs", true],
   ["#copy-as-markdown", "pdf-viewer-copy-as-markdown", false],
   ["#copy-on-select", "pdf-viewer-copy-on-select", false],
