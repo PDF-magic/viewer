@@ -1,22 +1,12 @@
 import "../accent/index.js";
 
 const PRESERVE_IMAGE_COLORS_STORAGE_KEY = "pdf-viewer-preserve-image-colors";
-const preserveImageColorsToggle = document.querySelector("#preserve-image-colors");
-
-function savedPreference() {
+function applyPreference() {
   const stored = localStorage.getItem(PRESERVE_IMAGE_COLORS_STORAGE_KEY);
-  return stored === null ? true : stored === "true";
+  document.documentElement.dataset.preserveImageColors = String(stored === null || stored === "true");
 }
 
-function applyPreference(enabled) {
-  preserveImageColorsToggle.checked = enabled;
-  document.documentElement.dataset.preserveImageColors = String(enabled);
-}
-
-applyPreference(savedPreference());
-
-preserveImageColorsToggle.addEventListener("change", () => {
-  const enabled = preserveImageColorsToggle.checked;
-  localStorage.setItem(PRESERVE_IMAGE_COLORS_STORAGE_KEY, String(enabled));
-  applyPreference(enabled);
+applyPreference();
+window.addEventListener("storage", ({ key }) => {
+  if (key === PRESERVE_IMAGE_COLORS_STORAGE_KEY || key === null) applyPreference();
 });
