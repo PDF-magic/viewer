@@ -1,7 +1,5 @@
 const tabs = [...document.querySelectorAll('[role="tab"]')];
 const settings = document.querySelector("#settings");
-const title = document.querySelector("#jobs-title");
-const settingsTitle = document.querySelector("#settings-title");
 
 function selectTab(selected) {
   for (const tab of tabs) {
@@ -11,8 +9,6 @@ function selectTab(selected) {
     document.getElementById(tab.getAttribute("aria-controls")).hidden = !current;
   }
   settings.hidden = selected.id === "jobs-tab";
-  title.hidden = !settings.hidden;
-  settingsTitle.parentElement.hidden = settings.hidden;
   selected.focus();
 }
 

@@ -8,9 +8,9 @@
   --selected: #b7c5ff;
 }
 
-body { margin: 0; width: 440px; }
+body { margin: 0; width: 480px; }
 main { padding: 18px; overflow-wrap: anywhere; }
-h1 { font-size: 19px; margin: 0 0 14px; }
+h1 { display: flex; align-items: center; gap: 10px; font-size: 19px; margin: 0 0 14px; }
 h2 { font-size: 14px; margin: 18px 0 8px; }
 
 [role="tablist"] {
