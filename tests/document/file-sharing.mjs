@@ -8,7 +8,7 @@ const code = (await readFile(new URL("../../src/viewer/sharing/qr/index.js", imp
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
 async function setup({ source = "file:///synthetic/Example%20PDF.pdf", host = true,
-  read = async () => new Uint8Array([37, 80, 68, 70]), failShare = false, qrError = false } = {}) {
+  read = async () => new Uint8Array([37, 80, 68, 70]), failShare = false, qrError = false, finishGate } = {}) {
   const calls = [];
   class Node {
     hidden = false;
@@ -53,7 +53,11 @@ async function setup({ source = "file:///synthetic/Example%20PDF.pdf", host = tr
             ? { ok: true, interfaces: [{ name: "Wi-Fi", address: "192.168.1.10" }] }
             : request.action === "share-pdf-finish"
               ? { ok: !failShare, url, expiresIn: 120 } : { ok: true };
-          message(response);
+          if (request.action === "share-pdf-finish" && finishGate) {
+            void finishGate.then(() => message(response));
+          } else {
+            message(response);
+          }
         });
       },
       complete(state) { message({ ok: true, type: "share-pdf-ended", state }); },
@@ -112,6 +116,75 @@ test("local QR sends bytes only after explicit click, then closes after one down
   complete("downloaded");
   assert.equal(get("#qr-file-url-graphic").hidden, true);
   assert.match(get("#qr-file-url-status").textContent, /used/);
+});
+
+test("QR reserves no box before or during generation, and expiry removes it again", async () => {
+  // The actual viewer markup starts hidden and the actual stylesheet reserves
+  // square geometry only while visible; global hidden styling removes all
+  // display boxes, including the grid child, until successful rendering.
+  const markup = await readFile(new URL("../../src/viewer.html", import.meta.url), "utf8");
+  const baseCss = await readFile(new URL("../../src/viewer/viewer.css", import.meta.url), "utf8");
+  const qrCss = await readFile(new URL("../../src/viewer/sharing/qr/index.css", import.meta.url), "utf8");
+  assert.match(markup, /<div id="qr-file-url-graphic"[^>]*\bhidden><\/div>/);
+  assert.match(baseCss, /\[hidden\]\s*\{\s*display:\s*none\s*!important;/);
+  assert.match(qrCss, /\.qr-file-url-graphic:not\(\[hidden\]\)\s*\{[^}]*aspect-ratio:\s*1;/s);
+  assert.doesNotMatch(qrCss, /\.qr-file-url-graphic\s*\{/);
+  let release;
+  const finishGate = new Promise(resolve => { release = resolve; });
+  const { get, open, calls, complete, url } = await setup({ finishGate });
+  await open();
+  const graphic = get("#qr-file-url-graphic");
+  assert.equal(graphic.hidden, true);
+  assert.equal(graphic.innerHTML, "");
+  assert.equal(get("#qr-file-url-text").hidden, true);
+  assert.equal(get("#qr-file-copy").hidden, true);
+  assert.equal(get("#qr-file-cancel").hidden, true);
+  assert.equal(get("#qr-file-share").disabled, false);
+  const start = get("#qr-file-share").fire("click");
+  await settle();
+  await settle();
+  assert.equal(graphic.hidden, true);
+  assert.equal(graphic.innerHTML, "");
+  assert.equal(get("#qr-file-url-text").hidden, true);
+  assert.equal(get("#qr-file-share").disabled, true);
+  assert.equal(get("#qr-file-network").disabled, true);
+  assert.equal(get("#qr-file-cancel").hidden, false);
+  assert.match(get("#qr-file-url-status").textContent, /Preparing a local transfer/);
+  // Even another direct invocation cannot issue a second native upload.
+  await get("#qr-file-share").fire("click");
+  assert.equal(calls.filter(call => call[0] === "share-pdf-start").length, 1);
+  release();
+  await start;
+  assert.equal(graphic.hidden, false);
+  assert.match(graphic.innerHTML, /<svg>/);
+  assert.equal(get("#qr-file-url-text").textContent, url);
+  complete("ended");
+  assert.equal(graphic.hidden, true);
+  assert.equal(graphic.innerHTML, "");
+  assert.equal(get("#qr-file-url-text").hidden, true);
+  assert.equal(get("#qr-file-copy").hidden, true);
+  assert.equal(get("#qr-file-share").disabled, false);
+  assert.match(get("#qr-file-url-status").textContent, /sharing ended/);
+});
+
+test("cancel during generation rejects a stale QR without starting another transfer", async () => {
+  let release;
+  const finishGate = new Promise(resolve => { release = resolve; });
+  const { get, open, calls } = await setup({ finishGate });
+  await open();
+  const start = get("#qr-file-share").fire("click");
+  await settle();
+  await settle();
+  await get("#qr-file-cancel").fire("click");
+  release();
+  await start;
+  assert.equal(get("#qr-file-url-graphic").hidden, true);
+  assert.equal(get("#qr-file-url-graphic").innerHTML, "");
+  assert.equal(get("#qr-file-url-text").hidden, true);
+  assert.equal(get("#qr-file-copy").hidden, true);
+  assert.equal(get("#qr-file-share").disabled, false);
+  assert.equal(calls.filter(call => call[0] === "share-pdf-start").length, 1);
+  assert.match(get("#qr-file-url-status").textContent, /sharing stopped/);
 });
 
 test("failed transfer is retryable and closing cancels successful native share", async () => {

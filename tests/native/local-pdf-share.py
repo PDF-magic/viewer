@@ -8,15 +8,15 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from http.client import HTTPConnection
+from urllib.parse import urlsplit
 
 HOST = Path(__file__).resolve().parents[2] / "native/pdfmagic-enhancer-host.py"
 PDF = b"%PDF-1.4\n% synthetic fixture\n%%EOF\n"
 
 
 class LocalPDFShareTests(unittest.TestCase):
-    def host(self, expiry=4):
+    def host(self, expiry=15):
         # Only the test process permits loopback; production filters it out.
         code = f"""
 import importlib.util
@@ -68,34 +68,48 @@ raise SystemExit(host.main())
         self.assertEqual(list(Path(folder.name).iterdir()), [])
         self.assertEqual(process.stderr.read(), b"")
 
+    def request(self, url, method="GET", headers=None):
+        # urllib's default opener can consult macOS system proxy settings and
+        # use proxy autodetection even for loopback. A direct HTTP connection
+        # guarantees this integration test never leaves the test machine.
+        parsed = urlsplit(url)
+        self.assertEqual(parsed.hostname, "127.0.0.1")
+        connection = HTTPConnection(parsed.hostname, parsed.port, timeout=2)
+        try:
+            connection.request(method, parsed.path, headers=headers or {})
+            response = connection.getresponse()
+            return response.status, response.read()
+        finally:
+            connection.close()
+
     def test_download_once_and_invalid_requests(self):
         process, folder = self.host()
         url = self.start(process)
-        for request in (Request(url + "wrong"), Request(url, headers={"Range": "bytes=0-5"}),
-                        Request(url, headers={"Host": "wrong.test"}), Request(url, method="HEAD")):
-            with self.assertRaises(HTTPError):
-                urlopen(request, timeout=2)
+        self.assertEqual(self.request(url + "wrong"), (404, b""))
+        self.assertEqual(self.request(url, headers={"Range": "bytes=0-5"}), (404, b""))
+        self.assertEqual(self.request(url, headers={"Host": "wrong.test"}), (404, b""))
+        self.assertEqual(self.request(url, method="HEAD")[0], 501)
         result = subprocess.run(["curl", "--noproxy", "*", "--silent", "--fail", url],
                                 capture_output=True, check=True, timeout=3)
         self.assertEqual(result.stdout, PDF)
         self.assertEnded(process, folder, "downloaded")
-        with self.assertRaises(URLError):
-            urlopen(url, timeout=2)
+        with self.assertRaises(OSError):
+            self.request(url)
 
     def test_cancel_cleans_and_revokes(self):
         process, folder = self.host()
         url = self.start(process)
         self.send(process, {"action": "share-pdf-cancel"})
         self.assertEnded(process, folder, "ended")
-        with self.assertRaises(URLError):
-            urlopen(url, timeout=2)
+        with self.assertRaises(OSError):
+            self.request(url)
 
     def test_expiry_cleans_and_revokes(self):
         process, folder = self.host(expiry=0.3)
         url = self.start(process)
         self.assertEnded(process, folder, "ended")
-        with self.assertRaises(URLError):
-            urlopen(url, timeout=2)
+        with self.assertRaises(OSError):
+            self.request(url)
 
     def test_unlisted_address_and_oversized_upload_rejected(self):
         for address, size in (("8.8.8.8", 1), ("127.0.0.1", 256 * 1024 * 1024 + 1)):
