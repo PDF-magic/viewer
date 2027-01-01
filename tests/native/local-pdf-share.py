@@ -25,6 +25,9 @@ host = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(host)
 host.lan_interfaces = lambda: [{{"name":"test-loopback","address":"127.0.0.1","network":"127.0.0.0/8"}}]
 host.LAN_SHARE_SECONDS = {expiry}
+def fail_dns(*args, **kwargs):
+    raise AssertionError("LAN sharing must not resolve hostnames")
+host.socket.getfqdn = fail_dns
 raise SystemExit(host.main())
 """
         folder = tempfile.TemporaryDirectory()

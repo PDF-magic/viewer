@@ -18,6 +18,7 @@ import re
 import select
 import secrets
 import socket
+from socketserver import TCPServer
 import shlex
 import shutil
 import struct
@@ -854,16 +855,23 @@ class LocalPDFServer(HTTPServer):
     """One bounded HTTP connection at a time; cancellation closes its socket."""
     allow_reuse_address = False
 
-    def __init__(self, address, network, pdf, deadline, stopped):
+    def __init__(self, address, network, pdf, stopped):
         self.network = ipaddress.ip_network(network)
         self.pdf = pdf
-        self.deadline = deadline
         self.stopped = stopped
         self.token = secrets.token_urlsafe(32)
         self.consumed = False
         self.completed = False
         self.connection = None
         super().__init__((address, 0), LocalPDFHandler)
+        self.deadline = time.monotonic() + LAN_SHARE_SECONDS
+
+    def server_bind(self):
+        # HTTPServer.server_bind normally calls getfqdn(), which can spend
+        # tens of seconds on reverse DNS for a private or loopback address.
+        # The share binds to and advertises only a literal IPv4 address.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address
 
     def get_request(self):
         connection, peer = super().get_request()
@@ -970,8 +978,7 @@ def share_local_pdf(message: dict[str, object]) -> None:
         if b"%PDF-" not in pdf.read(1024):
             raise ValueError("The document is not a PDF.")
         stopped = threading.Event()
-        deadline = time.monotonic() + LAN_SHARE_SECONDS
-        server = LocalPDFServer(address, interfaces[address]["network"], pdf, deadline, stopped)
+        server = LocalPDFServer(address, interfaces[address]["network"], pdf, stopped)
 
         def cancel_on_disconnect():
             # Do not block a daemon thread on Python's buffered stdin during
@@ -994,7 +1001,7 @@ def share_local_pdf(message: dict[str, object]) -> None:
             worker.start()
             watcher.start()
             send_message({"ok": True, "url": server.url, "expiresIn": LAN_SHARE_SECONDS})
-            stopped.wait(max(0, deadline - time.monotonic()))
+            stopped.wait(max(0, server.deadline - time.monotonic()))
         finally:
             stopped.set()
             server.close_active()
