@@ -9,11 +9,16 @@ from contextlib import closing
 import fcntl
 import hashlib
 from http.client import HTTPConnection, HTTPException
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import ipaddress
 import json
 import os
 from pathlib import Path
 import re
 import select
+import secrets
+import socket
+from socketserver import TCPServer
 import shlex
 import shutil
 import struct
@@ -808,6 +813,206 @@ def enhance_uploaded_pdf(message: dict[str, object]) -> Path:
         )
 
 
+# LAN sharing is deliberately separate from enhancement. It never resolves
+# document paths or sends bytes to an external service.
+LAN_SHARE_SECONDS = 120
+LAN_MAX_BYTES = 256 * 1024 * 1024
+PRIVATE_LAN = tuple(ipaddress.ip_network(value) for value in (
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16",
+))
+
+
+def lan_interfaces() -> list[dict[str, str]]:
+    """Enumerate configured private IPv4 interfaces without network probes."""
+    candidates = []
+    if sys.platform == "darwin":
+        output = subprocess.check_output(["/sbin/ifconfig", "-a", "-u"], text=True, timeout=5)
+        name = ""
+        for line in output.splitlines():
+            if line and not line[0].isspace():
+                name = line.split(":", 1)[0]
+            match = re.search(r"\binet (\d+\.\d+\.\d+\.\d+) netmask (0x[0-9a-f]+)", line)
+            if match:
+                mask = str(ipaddress.IPv4Address(int(match[2], 16)))
+                candidates.append((name, match[1], mask))
+    elif sys.platform.startswith("linux"):
+        output = subprocess.check_output(["ip", "-j", "-4", "addr", "show", "up"], text=True, timeout=5)
+        for interface in json.loads(output):
+            for address in interface.get("addr_info", []):
+                candidates.append((interface["ifname"], address["local"], address["prefixlen"]))
+    result = {}
+    for name, address, mask in candidates:
+        try:
+            interface = ipaddress.IPv4Interface(f"{address}/{mask}")
+        except ValueError:
+            continue
+        if any(interface.ip in network and interface.network.subnet_of(network) for network in PRIVATE_LAN):
+            result[address] = {"name": name, "address": address, "network": str(interface.network)}
+    return list(result.values())
+
+
+class LocalPDFServer(HTTPServer):
+    """One bounded HTTP connection at a time; cancellation closes its socket."""
+    allow_reuse_address = False
+
+    def __init__(self, address, network, pdf, stopped):
+        self.network = ipaddress.ip_network(network)
+        self.pdf = pdf
+        self.stopped = stopped
+        self.token = secrets.token_urlsafe(32)
+        self.consumed = False
+        self.completed = False
+        self.connection = None
+        super().__init__((address, 0), LocalPDFHandler)
+        self.deadline = time.monotonic() + LAN_SHARE_SECONDS
+
+    def server_bind(self):
+        # HTTPServer.server_bind normally calls getfqdn(), which can spend
+        # tens of seconds on reverse DNS for a private or loopback address.
+        # The share binds to and advertises only a literal IPv4 address.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address
+
+    def get_request(self):
+        connection, peer = super().get_request()
+        connection.settimeout(2)
+        self.connection = connection
+        if self.stopped.is_set():
+            self.close_active()
+        return connection, peer
+
+    def close_request(self, request):
+        super().close_request(request)
+        self.connection = None
+
+    def close_active(self):
+        connection = self.connection
+        if connection is not None:
+            try:
+                connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+    def handle_error(self, request, client_address):
+        # Never print the request path, token, peer, or source filename.
+        pass
+
+    @property
+    def address_header(self):
+        host, port = self.server_address
+        return f"{host}:{port}"
+
+    @property
+    def url(self):
+        return f"http://{self.address_header}/{self.token}"
+
+
+class LocalPDFHandler(BaseHTTPRequestHandler):
+    def log_message(self, format, *args):
+        pass
+
+    def do_GET(self):
+        server = self.server
+        if (server.stopped.is_set() or time.monotonic() >= server.deadline
+                or server.consumed
+                or ipaddress.ip_address(self.client_address[0]) not in server.network
+                or self.headers.get("Host") != server.address_header
+                or self.headers.get("Range") is not None
+                or not secrets.compare_digest(self.path.encode("utf-8"), f"/{server.token}".encode("ascii"))):
+            self.send_response(404)
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        # Consume before sending any bytes. A broken connection cannot replay;
+        # the viewer must explicitly create another independent transfer.
+        server.consumed = True
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/pdf")
+            self.send_header("Content-Disposition", 'attachment; filename="document.pdf"')
+            self.send_header("Content-Length", str(os.fstat(server.pdf.fileno()).st_size))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            server.pdf.seek(0)
+            while data := server.pdf.read(64 * 1024):
+                if server.stopped.is_set() or time.monotonic() >= server.deadline:
+                    return
+                self.wfile.write(data)
+            server.completed = True
+        finally:
+            server.stopped.set()
+
+
+def share_local_pdf(message: dict[str, object]) -> None:
+    address = message.get("address")
+    length = message.get("byteLength")
+    interfaces = {entry["address"]: entry for entry in lan_interfaces()}
+    if not isinstance(address, str) or address not in interfaces:
+        raise ValueError("Choose an available private IPv4 network interface.")
+    if type(length) is not int or not 0 < length <= LAN_MAX_BYTES:
+        raise ValueError("The PDF must be between 1 byte and 256 MiB.")
+    # POSIX TemporaryFile is anonymous/unlinked, so even a browser killing
+    # the native process releases its bytes without leaving a named PDF behind.
+    with tempfile.TemporaryFile(prefix="pdf-magic-share-") as pdf:
+        received = 0
+        send_message({"ok": True})
+        while True:
+            chunk = read_message()
+            if chunk.get("action") == "share-pdf-finish":
+                break
+            if chunk.get("action") != "share-pdf-chunk":
+                raise ValueError("Invalid local transfer request.")
+            data = base64.b64decode(chunk.get("data", ""), validate=True)
+            if not data or len(data) > 256 * 1024 or received + len(data) > length:
+                raise ValueError("Invalid local transfer chunk.")
+            received += len(data)
+            pdf.write(data)
+            send_message({"ok": True})
+        if received != length:
+            raise ValueError("Incomplete PDF transfer.")
+        pdf.flush()
+        pdf.seek(0)
+        if b"%PDF-" not in pdf.read(1024):
+            raise ValueError("The document is not a PDF.")
+        stopped = threading.Event()
+        server = LocalPDFServer(address, interfaces[address]["network"], pdf, stopped)
+
+        def cancel_on_disconnect():
+            # Do not block a daemon thread on Python's buffered stdin during
+            # shutdown. Any extra native frame or disconnect ends this share.
+            while not stopped.is_set():
+                try:
+                    readable, _, _ = select.select([sys.stdin.fileno()], [], [], 0.1)
+                    if not readable:
+                        continue
+                    os.read(sys.stdin.fileno(), 1)
+                except (OSError, ValueError):
+                    pass
+                stopped.set()
+                server.close_active()
+                return
+
+        worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True)
+        watcher = threading.Thread(target=cancel_on_disconnect, daemon=True)
+        try:
+            worker.start()
+            watcher.start()
+            send_message({"ok": True, "url": server.url, "expiresIn": LAN_SHARE_SECONDS})
+            stopped.wait(max(0, server.deadline - time.monotonic()))
+        finally:
+            stopped.set()
+            server.close_active()
+            server.shutdown()
+            server.server_close()
+            worker.join()
+            watcher.join()
+        send_message({"ok": True, "type": "share-pdf-ended",
+                      "state": "downloaded" if server.completed else "ended"})
+
+
 def stamp_mode() -> int:
     if len(sys.argv) != 4:
         print("Usage: pdfmagic-enhancer-host.py --stamp OUTPUT.pdf SOURCE_URL", file=sys.stderr)
@@ -853,6 +1058,12 @@ def main() -> int:
 
     try:
         message = read_message()
+        if message.get("action") == "share-pdf-interfaces":
+            send_message({"ok": True, "interfaces": lan_interfaces()})
+            return 0
+        if message.get("action") == "share-pdf-start":
+            share_local_pdf(message)
+            return 0
         if message.get("action") == "list-ollama-models":
             enhancer_script()
             ensure_ollama(lambda _: None)

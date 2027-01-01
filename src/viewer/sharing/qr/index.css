@@ -131,3 +131,32 @@
 @media (max-width: 480px) {
   .qr-file-url-card { padding: 20px 16px; }
 }
+
+#qr-file-network-label:not([hidden]) {
+  width: 100%;
+  text-align: start;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+#qr-file-network:not([hidden]) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--control-bg);
+  color: var(--text);
+  font: inherit;
+}
+
+#qr-file-network:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+#qr-file-share:not(:disabled) {
+  border-color: var(--text);
+  font-weight: 600;
+}
