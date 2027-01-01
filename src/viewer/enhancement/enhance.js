@@ -1,4 +1,3 @@
-import { trackEnhancement } from "./jobs.js";
 import { resolveDocumentReferenceUrl } from "../document/reference-url.js";
 import { resolvePdfSource } from "../document/source.js";
 import { pdfDocumentSessionReady } from "../document/session.js";
@@ -131,17 +130,16 @@ pauseButton.addEventListener("click", () => {
   }
 });
 
-let popupJob;
+let enhancementRunning = false;
 
 function updateEnhancementProgress(stage, completed, total) {
-  popupJob?.update(stage, completed, total);
   lastEnhancementStage = stage;
   progressContainer.hidden = false;
   document.documentElement.classList.add("enhancement-active");
   const labels = {
-    preparing: "Preparing enhancement…",
-    queued: "Waiting for another PDF enhancement…",
-    upload: "Sending PDF for enhancement…",
+    preparing: "Preparing PDF · keep this tab open…",
+    queued: "Waiting for enhancement · safe to close this tab…",
+    upload: "Sending PDF · keep this tab open until accepted…",
     ollama: "Starting Ollama for text review…",
     paddleocr: "Preparing PaddleOCR-VL 1.8…",
     ocr: "Checking text and structure…",
@@ -167,52 +165,45 @@ function updateEnhancementProgress(stage, completed, total) {
 }
 
 async function enhanceLoadedPdf(sourceUrl, referenceUrl, models) {
-  if (new URL(sourceUrl).protocol === "file:") {
-    try {
-      return await requestEnhancement(sourceUrl, referenceUrl, true, models);
-    } catch (error) {
-      // macOS can let the browser open a file while denying its native helper
-      // access to the same path. Retry with the bytes already in the viewer.
-      if (lastEnhancementStage !== "preparing" || !/^\[Errno (?:1|13)\] /.test(error.message)) {
-        throw error;
-      }
-    }
-  }
-  return await requestEnhancement(sourceUrl, referenceUrl, false, models);
+  const session = await pdfDocumentSessionReady;
+  const pdfDocument = session?.document;
+  if (!pdfDocument) throw new Error("PDF has not finished loading");
+  const data = await pdfDocument.getData();
+  return await requestEnhancement(sourceUrl, referenceUrl, models, data);
 }
 
-async function requestEnhancement(sourceUrl, referenceUrl, useLocalPath, models) {
-  const port = chrome.runtime.connectNative(NATIVE_HOST);
+async function requestEnhancement(sourceUrl, referenceUrl, models, data) {
+  const port = chrome.runtime.connect({ name: "pdf-magic-enhancement" });
   let pending;
   let disconnected = false;
   let disconnectMessage;
+  let accepted = false;
   port.onMessage.addListener((response) => {
+    if (response?.type === "enhancement-accepted") {
+      accepted = true;
+      showToast("Enhancement started. You can close this tab and follow it from the PDF Magic toolbar.");
+      return;
+    }
     if (response?.type === "enhancement-control") {
-      if (response.state === "ready") {
-        controlPort = port;
-      } else if (response.state === "paused") {
-        enhancementPaused = true;
-        popupJob?.update("paused");
-      } else if (response.state === "resumed") {
-        enhancementPaused = false;
-        popupJob?.update(lastEnhancementStage || "review");
-      } else if (response.state === "done") {
-        resetPauseState();
-      }
+      if (response.state === "ready") controlPort = port;
+      else if (response.state === "paused") enhancementPaused = pauseRequested = true;
+      else if (response.state === "resumed") enhancementPaused = pauseRequested = false;
+      else if (response.state === "done") resetPauseState();
       renderPauseState();
       return;
     }
     if (response?.type === "progress") {
       updateEnhancementProgress(response.stage, response.completed, response.total);
+      if (accepted && response.stage === "upload") {
+        progressText = "Sending PDF to local enhancer · safe to close this tab…";
+        renderPauseState();
+      }
       return;
     }
     const request = pending;
     pending = null;
-    if (!response?.ok) {
-      request?.reject(new Error(response?.error || "PDF enhancer failed"));
-    } else {
-      request?.resolve(response);
-    }
+    if (!response?.ok) request?.reject(new Error(response?.error || "PDF enhancer failed"));
+    else request?.resolve(response);
   });
   port.onDisconnect.addListener(() => {
     disconnected = true;
@@ -234,16 +225,11 @@ async function requestEnhancement(sourceUrl, referenceUrl, useLocalPath, models)
   }
   try {
     const enhancementMode = "light";
-    if (useLocalPath) {
-      return await request({ action: "enhance-pdf", sourceUrl, referenceUrl, enhancementMode, ...models, progress: true, pauseControl: true });
-    }
-    const session = await pdfDocumentSessionReady;
-    const pdfDocument = session?.document;
-    if (!pdfDocument) throw new Error("PDF has not finished loading");
-    const data = await pdfDocument.getData();
     updateEnhancementProgress("upload", 0, data.length);
-    await request({ action: "enhance-pdf-start", sourceUrl, referenceUrl, byteLength: data.length, enhancementMode, ...models, progress: true, pauseControl: true });
-    // Acknowledge each chunk so large PDFs do not fill the native-message queue.
+    await request({ action: "enhance-pdf-start", sourceUrl, referenceUrl, byteLength: data.length, enhancementMode, ...models });
+    // Acknowledge every bounded chunk. The background worker accepts the
+    // entire document before opening the native connection; it can then
+    // finish native upload or retry a denied file path without this viewer.
     const chunkSize = 256 * 1024;
     for (let offset = 0; offset < data.length; offset += chunkSize) {
       const chunk = data.subarray(offset, offset + chunkSize);
@@ -254,7 +240,6 @@ async function requestEnhancement(sourceUrl, referenceUrl, useLocalPath, models)
       await request({ action: "enhance-pdf-chunk", data: btoa(binary) });
       updateEnhancementProgress("upload", Math.min(offset + chunkSize, data.length), data.length);
     }
-    updateEnhancementProgress("ocr");
     return await request({ action: "enhance-pdf-finish" });
   } finally {
     resetPauseState();
@@ -319,7 +304,7 @@ function showTemporaryTitle(title) {
 async function replaceCurrentTab(outputUrl) {
   // MIME-handler tabs retain the original HTTPS URL in the address bar;
   // appending ?url= to that URL would re-request the source from the site.
-  const destination = new URL(chrome.runtime.getURL("src/viewer.html"));
+  const destination = new URL(chrome.runtime.getURL(chrome.runtime.getManifest?.().background?.service_worker === "background.js" ? "viewer.html" : "src/viewer.html"));
   destination.searchParams.set("url", outputUrl);
   const pageNumber = Number.parseInt(pageNumberInput?.value || "", 10);
   if (Number.isFinite(pageNumber) && pageNumber > 1) {
@@ -391,9 +376,8 @@ async function enhanceCurrentPdf(models = {}) {
     saveCopyButton.focus();
     return;
   }
-  if (popupJob) return;
-  popupJob = trackEnhancement();
-  let popupResult = "failed";
+  if (enhancementRunning) return;
+  enhancementRunning = true;
   errorNotice.hidden = true;
   for (const button of enhanceButtons) button.disabled = true;
   setEnhanceTitle("Enhancing PDF…");
@@ -411,7 +395,6 @@ async function enhanceCurrentPdf(models = {}) {
     }
 
     const original = source.originalUrl;
-    popupJob.source(original.href);
     const response = await enhanceLoadedPdf(original.href, referenceUrl, models);
 
     if (!response?.ok || !response.outputUrl) {
@@ -424,7 +407,6 @@ async function enhanceCurrentPdf(models = {}) {
       if (decodeURIComponent(sourceDirectory.href) !== decodeURIComponent(outputDirectory.href)) {
         const folder = decodeURIComponent(sourceDirectory.pathname);
         const prompt = `Choose the original PDF’s folder (${folder}) to save the enhanced copy beside it.`;
-        popupResult = "save-needed";
         pendingSave = { outputUrl: response.outputUrl, prompt };
         saveMessage.textContent = prompt;
         saveNotice.hidden = false;
@@ -433,10 +415,7 @@ async function enhanceCurrentPdf(models = {}) {
     }
 
     showToast("Enhanced PDF ready");
-    popupResult = "complete";
     updateEnhancementProgress("complete", 1, 1);
-    await popupJob.finish("complete");
-    popupJob = null;
     await replaceCurrentTab(response.outputUrl);
   } catch (error) {
     const message = error?.message || "Could not enhance PDF";
@@ -448,8 +427,7 @@ async function enhanceCurrentPdf(models = {}) {
       showTemporaryTitle("Could not enhance PDF");
     }
   } finally {
-    void popupJob?.finish(popupResult);
-    popupJob = null;
+    enhancementRunning = false;
     progressContainer.hidden = true;
     document.documentElement.classList.remove("enhancement-active");
     for (const button of enhanceButtons) button.disabled = false;

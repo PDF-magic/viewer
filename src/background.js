@@ -146,4 +146,5 @@ chrome.runtime.onConnect.addListener((port) => {
 // The recovery helper is a classic worker script in both source and built layouts.
 if (typeof importScripts === "function") {
   importScripts(chrome.runtime.getURL(sourcePrefix + "background/pdf-tab-recovery.js"));
+  importScripts(chrome.runtime.getURL(sourcePrefix + "background/enhancement-jobs.js"));
 }
