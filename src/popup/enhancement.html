@@ -4,8 +4,25 @@
 <title>PDF Magic enhancement jobs</title><link rel="stylesheet" href="enhancement.css"></head>
 <body>
 <main>
-<section aria-labelledby="settings-title">
-  <h1 id="settings-title">Settings</h1>
+<h1 id="jobs-title">Enhancement jobs</h1>
+<div hidden><h1 id="settings-title">Settings</h1></div>
+<div role="tablist" aria-label="PDF Magic">
+  <button type="button" role="tab" id="jobs-tab" aria-controls="jobs" aria-selected="true">Jobs</button>
+  <button type="button" role="tab" id="general-tab" aria-controls="general" aria-selected="false" tabindex="-1">General</button>
+  <button type="button" role="tab" id="minimap-tab" aria-controls="minimap" aria-selected="false" tabindex="-1">Minimap</button>
+  <button type="button" role="tab" id="copy-tab" aria-controls="copy" aria-selected="false" tabindex="-1">Copy &amp; references</button>
+</div>
+<div id="jobs" role="tabpanel" aria-labelledby="jobs-tab" tabindex="0">
+  <p id="status" role="status">Loading enhancement status…</p>
+  <h2>In progress</h2>
+  <ul id="active"></ul>
+  <h2>Recent</h2>
+  <ul id="recent"></ul>
+  <button type="button" id="open" hidden>Open current PDF in Viewer</button>
+  <p class="note">Shows jobs started by this extension during this browser session. Keep the viewer open until it confirms the PDF was accepted; then you can close it.</p>
+</div>
+<div id="settings" hidden>
+  <section id="general" role="tabpanel" aria-labelledby="general-tab" hidden>
   <label class="setting">
     <span>Relative dates <small>Show PDF creation and modification dates as elapsed time.</small></span>
     <input id="relative-metadata-dates" type="checkbox" />
@@ -19,7 +36,8 @@
     <input id="preserve-image-colors" type="checkbox" checked />
   </label>
   <div id="home-accent-settings"></div>
-  <section aria-labelledby="minimap-title">
+  </section>
+  <section id="minimap" role="tabpanel" aria-labelledby="minimap-tab" hidden>
     <h2 id="minimap-title">Minimap</h2>
     <label class="setting">
       <span>Enable numbered page tabs <small>Jump to a page by number. Use the sidebar button to switch back to thumbnails.</small></span>
@@ -30,7 +48,7 @@
       <input id="scrollbar-follows-minimap" type="checkbox" />
     </label>
   </section>
-  <section aria-labelledby="copy-title">
+  <section id="copy" role="tabpanel" aria-labelledby="copy-tab" hidden>
     <h2 id="copy-title">Copy &amp; references</h2>
     <label class="setting">
       <span>Join tagged paragraph lines on copy <small>Join lines within tagged paragraphs and keep headings and paragraphs separate.</small></span>
@@ -50,15 +68,9 @@
     </label>
   </section>
   <p id="settings-status" role="status"></p>
-</section>
-<section aria-labelledby="jobs-title">
-<h1 id="jobs-title">Enhancement jobs</h1>
-<p id="status" role="status">Loading enhancement status…</p>
-<section aria-labelledby="active-title"><h2 id="active-title">In progress</h2><ul id="active"></ul></section>
-<section aria-labelledby="recent-title"><h2 id="recent-title">Recent</h2><ul id="recent"></ul></section>
-<button type="button" id="open" hidden>Open current PDF in Viewer</button>
-<p class="note">Shows jobs started by this extension during this browser session. Keep the viewer open until it confirms the PDF was accepted; then you can close it.</p>
-</section>
-</main><script type="module" src="settings.js"></script>
+</div>
+</main>
+<script type="module" src="tabs.js"></script>
+<script type="module" src="settings.js"></script>
 <script type="module" src="enhancement.js"></script>
 </body></html>
