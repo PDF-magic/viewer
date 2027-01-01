@@ -162,6 +162,8 @@ test("toolbar popup can open or save a completed result independently of the ori
       append(...nodes) { this.children.push(...nodes); },
       replaceChildren(...nodes) { this.children = nodes; },
       addEventListener(event, callback) { this.handlers[event] = callback; },
+      click() { return this.handlers.click({ target: this }); },
+      closest(selector) { return selector === "button" && this.type === "button" ? this : null; },
     };
   }
   const elements = new Map(["status", "active", "recent", "open"].map(id => ["#" + id, element()]));
@@ -182,7 +184,9 @@ test("toolbar popup can open or save a completed result independently of the ori
   await setImmediate();
   const buttons = elements.get("#recent").children[0].children.filter(node => node.type === "button");
   assert.deepEqual(buttons.map(node => node.textContent), ["Open enhanced PDF", "Save a copy…"]);
-  await buttons[0].handlers.click();
+  const row = elements.get("#recent").children[0];
+  await row.handlers.click({ target: row.children[0] });
+  await row.handlers.click({ target: buttons[1] });
   await buttons[1].handlers.click();
   assert.deepEqual(opened, [{ url: "chrome-extension://viewer/viewer.html?url=file%3A%2F%2F%2Ftmp%2FEnhanced%2520Book.pdf" }]);
   assert.deepEqual(saved, [{ url: "file:///tmp/Enhanced%20Book.pdf", filename: "Enhanced Book.pdf", saveAs: true }]);

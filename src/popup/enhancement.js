@@ -32,6 +32,7 @@ function render(list, jobs, missing) {
         } finally { button.disabled = false; }
       });
       item.append(button);
+      return button;
     }
     if (job.active && job.controllable) {
       action(job.paused ? "Resume" : "Pause", () => chrome.runtime.sendMessage({
@@ -42,11 +43,15 @@ function render(list, jobs, missing) {
       let url;
       try { url = new URL(job.outputUrl); } catch { /* Invalid saved record. */ }
       if (url?.protocol === "file:" && !url.search && !url.hash) {
-        action("Open enhanced PDF", async () => {
+        item.className = "completed-job";
+        const openButton = action("Open enhanced PDF", async () => {
           const prefix = chrome.runtime.getManifest().background.service_worker.startsWith("src/") ? "src/" : "";
           const destination = new URL(chrome.runtime.getURL(prefix + "viewer.html"));
           destination.searchParams.set("url", url.href);
           await chrome.tabs.create({ url: destination.href });
+        });
+        item.addEventListener("click", event => {
+          if (!event.target.closest("button")) openButton.click();
         });
         action("Save a copy…", () => chrome.downloads.download({
           url: url.href, filename: decodeURIComponent(url.pathname.split("/").pop()), saveAs: true,
