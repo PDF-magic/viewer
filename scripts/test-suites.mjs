@@ -78,6 +78,7 @@ export const suites = Object.freeze({
   ],
   "document": [
     "document/reference-url.mjs",
+    "document/file-sharing.mjs",
     "document/title.mjs",
     "document/local-file-favicon.mjs",
     "document/metadata-date.mjs",

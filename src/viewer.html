@@ -377,11 +377,18 @@
 
     <dialog id="qr-file-url-dialog" class="qr-file-url-dialog" aria-labelledby="qr-file-url-title">
       <div class="qr-file-url-card">
-        <button id="qr-file-url-close" class="qr-file-url-close" type="button" aria-label="Close QR code">×</button>
+        <button id="qr-file-url-close" class="qr-file-url-close" type="button" aria-label="Close sharing dialog">×</button>
         <h2 id="qr-file-url-title">Scan file URL</h2>
         <p class="qr-file-url-help">Open this PDF on your phone</p>
-        <div id="qr-file-url-graphic" class="qr-file-url-graphic" aria-label="QR code for this PDF"></div>
-        <p id="qr-file-url-text" class="qr-file-url-text"></p>
+        <div id="qr-file-url-graphic" class="qr-file-url-graphic" role="img" aria-label="QR code for this PDF" hidden></div>
+        <p id="qr-file-url-text" class="qr-file-url-text" hidden></p>
+        <p id="qr-file-url-status" class="qr-file-url-status" role="status" aria-live="polite" hidden></p>
+        <div class="qr-file-url-actions">
+          <button id="qr-file-copy" type="button" hidden>Copy link</button>
+          <button id="qr-file-save" type="button" hidden>Save a copy</button>
+          <button id="qr-file-share" type="button" hidden>Share file</button>
+          <button id="qr-file-retry" type="button" hidden>Try again</button>
+        </div>
       </div>
     </dialog>
 
