@@ -14,6 +14,45 @@ function render(list, jobs, missing) {
     details.textContent = job.active && Number.isSafeInteger(job.total) &&
       Number.isSafeInteger(job.completed) ? `${job.label} · ${job.completed} of ${job.total} pages` : job.label;
     item.append(name, details);
+    if (job.error && !job.active) {
+      const error = document.createElement("span");
+      error.textContent = job.error;
+      item.append(error);
+    }
+    function action(label, execute) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        try {
+          if (await execute() === false) throw new Error("The job is no longer available.");
+        } catch {
+          details.textContent = "Could not complete this action. Try again.";
+        } finally { button.disabled = false; }
+      });
+      item.append(button);
+    }
+    if (job.active && job.controllable) {
+      action(job.paused ? "Resume" : "Pause", () => chrome.runtime.sendMessage({
+        type: "pdf-magic:enhancement-control", id: job.id, action: job.paused ? "resume" : "pause",
+      }));
+    }
+    if (!job.active && ["complete", "save-needed"].includes(job.stage) && job.outputUrl) {
+      let url;
+      try { url = new URL(job.outputUrl); } catch { /* Invalid saved record. */ }
+      if (url?.protocol === "file:" && !url.search && !url.hash) {
+        action("Open enhanced PDF", async () => {
+          const prefix = chrome.runtime.getManifest().background.service_worker.startsWith("src/") ? "src/" : "";
+          const destination = new URL(chrome.runtime.getURL(prefix + "viewer.html"));
+          destination.searchParams.set("url", url.href);
+          await chrome.tabs.create({ url: destination.href });
+        });
+        action("Save a copy…", () => chrome.downloads.download({
+          url: url.href, filename: decodeURIComponent(url.pathname.split("/").pop()), saveAs: true,
+        }));
+      }
+    }
     return item;
   });
   if (!nodes.length) {
