@@ -51,6 +51,8 @@ li { color: var(--muted); }
 li strong { color: #fff; }
 li strong, li span { display: block; }
 li button { margin: 10px 6px 0 0; color: white; }
+.completed-job { cursor: pointer; }
+.completed-job:hover { box-shadow: inset 0 0 0 1px var(--selected); }
 #open { margin-top: 6px; width: 100%; }
 .note, .setting small { color: var(--muted); font-size: 12px; }
 .note { margin: 14px 0 0; }
