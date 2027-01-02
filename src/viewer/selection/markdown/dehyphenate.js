@@ -35,34 +35,36 @@ function repairInline(text) {
 export function repairCopiedRuns(runs) {
   let changed = false;
   const repaired = [];
+  let previous = null;
   for (const original of runs) {
     const run = { ...original, text: repairInline(original.text || "") };
     if (run.text !== original.text && original.text) changed = true;
-    const previous = repaired.at(-1);
-    const sameBlock = previous && run.block != null && run.block === previous.block &&
+    const sameBlock = previous && !run.newPage && run.block != null && run.block === previous.block &&
       run.role === "P" && previous.role === "P";
-    const separateBlock = previous && run.block != null && previous.block != null &&
+    const separateBlock = previous && !run.newPage && run.block != null && previous.block != null &&
       run.block !== previous.block;
-    if (previous && !run.newPage && !run.newParagraph && !separateBlock &&
+    if (previous && (!run.newPage || run.joinPreviousPage) && !run.newParagraph && !separateBlock &&
         !previous.footnoteReference && !run.footnoteReference &&
-        (run.wrapBefore || run.newLine)) {
+        (run.wrapBefore || run.newLine || run.joinPreviousPage)) {
       const left = previous.text.match(/(?:^|\s|[("'“‘\[])([A-Za-z]{2,})([-\u00ad])\s*$/u);
       const right = run.text.match(/^\s*([a-z]{2,})(?=$|[\s)"'”’\].,;:!?])/u);
       if (left && right) {
         const removeHyphen = isDiscretionary(left[1], right[1], left[2]);
         // If the line geometry or semantic paragraph confirms continuity,
         // join even genuine hyphenated compounds, retaining their hyphen.
-        if (removeHyphen || run.wrapBefore || sameBlock) {
+        if (removeHyphen || run.wrapBefore || sameBlock || run.joinPreviousPage) {
           previous.text = previous.text.trimEnd();
           if (removeHyphen) previous.text = previous.text.slice(0, -1);
           run.text = run.text.trimStart();
           run.newLine = false;
           run.spaceBefore = false;
+          if (run.joinPreviousPage) run.joinWithoutSpace = true;
           changed = true;
         }
       }
     }
     repaired.push(run);
+    if (run.text) previous = run;
   }
   return { runs: repaired, changed };
 }

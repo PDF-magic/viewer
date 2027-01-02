@@ -270,11 +270,11 @@ test("separates scanned SEC petition footnote 11 from body text on the same page
   assert.equal(output.slice(0, output.indexOf("[11]:")).includes("In fact, immobilization"), false);
 });
 
-test("preserves page boundaries rather than guessing continuity from nearby footnotes", () => {
+test("joins a page boundary explicitly marked as continuing prose", () => {
   assert.equal(markdownFromRuns([
     { text: "develop" },
     { text: "policies", newPage: true, joinPreviousPage: true },
-  ]), "develop\n\npolicies");
+  ]), "develop policies");
 });
 
 test("includes unselected note 12 immediately after its citing paragraph", async () => {
@@ -434,5 +434,192 @@ test("plain copy of flattened untagged OCR is intercepted only when reflow repai
   } finally {
     if (oldFilter === undefined) delete globalThis.NodeFilter;
     else globalThis.NodeFilter = oldFilter;
+  }
+});
+
+function crossPageFixture(pages, { select = () => true, execResult = true } = {}) {
+  const layer = { nodeType: 1, closest: selector => selector === ".text-layer" ? layer : null };
+  const spans = pages.flatMap((runs, index) => {
+    const page = { dataset: { page: String(index + 9) } };
+    return runs.map(({ text, ...dataset }) => ({
+      dataset: { markdownItem: "true", ...dataset }, textContent: text,
+      node: { nodeType: 3, textContent: text, parentElement: layer },
+      closest: selector => selector === ".page" ? page : null,
+    }));
+  });
+  const included = new Set(spans.filter(select).map(span => span.node));
+  const selection = {
+    isCollapsed: false, rangeCount: 1, anchorNode: [...included][0],
+    focusNode: [...included].at(-1),
+    toString: () => [...included].map(node => node.textContent).join(" "),
+    getRangeAt: () => ({ intersectsNode: node => included.has(node) }),
+  };
+  const root = { contains: element => element === layer, querySelectorAll: () => spans };
+  const handlers = new Map(), writes = [], copied = {};
+  const event = {
+    clipboardData: { setData: (type, value) => copied[type] = value },
+    preventDefault() { this.prevented = true; },
+  };
+  const doc = {
+    defaultView: { addEventListener() {}, navigator: { clipboard: { async writeText(text) { writes.push(text); } } } },
+    getSelection: () => selection,
+    addEventListener: (type, handler) => handlers.set(type, handler),
+    execCommand() { if (execResult) handlers.get("copy")(event); return execResult; },
+    createTreeWalker(span) {
+      return { nextNode() { if (this.done) return false; this.done = true; this.currentNode = span.node; return true; } };
+    },
+  };
+  const markdown = { checked: false }, paragraphs = { checked: true }, auto = { checked: true };
+  installMarkdownCopy(root, markdown, doc, paragraphs, auto);
+  const copy = options => selectionToMarkdown(root, selection, doc, options);
+  return { copy, handlers, copied, writes, event, layer, markdown, paragraphs, spans, root, doc };
+}
+
+const P = (text, block, order, attrs = {}) => ({ text, copyRole: "P", copyBlock: String(block), copyOrder: String(order), ...attrs });
+const artifact = text => ({ text, markdownArtifact: "true", markdownEol: "true" });
+
+test("cross-page copy omits explicit artifacts, keeps logical page order, and joins prose", async () => {
+  const saved = globalThis.NodeFilter; globalThis.NodeFilter = { SHOW_TEXT: 4 };
+  try {
+    const state = crossPageFixture([
+      [P("The 15-person", 4, 8, { markdownEol: "true" }), P("  ", 4, 9), artifact("ix")],
+      [artifact("The Depository Trust Company"), P("  board serves shareholders.", 0, 0),
+        P("A distinct paragraph.", 1, 2), artifact("x")],
+    ]);
+    const expected = "The 15-person board serves shareholders.\n\nA distinct paragraph.";
+    assert.equal(state.copy({ markdown: false }), expected);
+    assert.equal(state.copy({ markdown: true }), expected);
+    state.handlers.get("copy")(state.event);
+    assert.equal(state.copied["text/plain"], expected);
+    assert.equal(state.event.prevented, true);
+    state.markdown.checked = true;
+    state.handlers.get("pointerdown")({ button: 0, target: state.layer });
+    state.handlers.get("pointerup")({});
+    await Promise.resolve();
+    assert.equal(state.copied["text/markdown"], expected);
+    state.paragraphs.checked = false;
+    assert.match(state.copy({ markdown: true, reflow: false }), /ix/);
+    assert.match(state.copy({ markdown: true, reflow: false }), /The Depository Trust Company/);
+  } finally { if (saved === undefined) delete globalThis.NodeFilter; else globalThis.NodeFilter = saved; }
+});
+
+test("cross-page copy preserves real boundaries and never guesses untagged artifacts", async () => {
+  const saved = globalThis.NodeFilter; globalThis.NodeFilter = { SHOW_TEXT: 4 };
+  try {
+    const heading = { text: "New chapter", copyRole: "H1", copyBlock: "0", copyOrder: "0" };
+    assert.equal(crossPageFixture([[P("Ends here.", 0, 0)], [P("A new paragraph.", 0, 0)]]).copy({ markdown: false }),
+      "Ends here.\n\nA new paragraph.");
+    assert.equal(crossPageFixture([[P("An unfinished fragment", 0, 0)], [heading]]).copy({ markdown: true }),
+      "An unfinished fragment\n\nNew chapter");
+    const listItem = { text: "1. Actual numbered item", copyRole: "LI", copyBlock: "0", copyOrder: "0" };
+    assert.equal(crossPageFixture([[P("An unfinished fragment", 0, 0), artifact("ix")],
+      [artifact("Running header"), listItem]]).copy({ markdown: false }),
+      "An unfinished fragment\n\n1. Actual numbered item");
+    assert.equal(crossPageFixture([[P("An unfinished fragment", 0, 0)], [P("An indented paragraph", 0, 0, { markdownParagraphStart: "true" })]]).copy({ markdown: true }),
+      "An unfinished fragment\n\nAn indented paragraph");
+    assert.equal(crossPageFixture([[{ text: "The board" }], [{ text: "meets quarterly." }]]).copy({ markdown: false }),
+      "The board meets quarterly.");
+    assert.equal(crossPageFixture([[{ text: "Look at the number" }], [{ text: "ix" }]]).copy({ markdown: false }),
+      "Look at the number ix");
+    const artifactOnly = crossPageFixture([[P("Body", 0, 0), artifact("ix")]], {
+      select: span => span.dataset.markdownArtifact === "true",
+    });
+    assert.equal(artifactOnly.copy({ markdown: true }), "ix");
+    assert.equal(artifactOnly.copy({ markdown: false }), null, "native copy remains available");
+    const fallback = crossPageFixture([[{ text: "The 15-person" }, artifact("ix")], [{ text: "board." }, artifact("x")]], { execResult: false });
+    fallback.handlers.get("pointerdown")({ button: 0, target: fallback.layer });
+    fallback.handlers.get("pointerup")({});
+    await Promise.resolve();
+    assert.deepEqual(fallback.writes, ["The 15-person board."]);
+  } finally { if (saved === undefined) delete globalThis.NodeFilter; else globalThis.NodeFilter = saved; }
+});
+
+test("cross-page splits repair discretionary hyphens without destroying genuine compounds", () => {
+  const saved = globalThis.NodeFilter; globalThis.NodeFilter = { SHOW_TEXT: 4 };
+  try {
+    for (const [left, right, expected] of [
+      ["clearing cor-", "porations", "clearing corporations"],
+      ["a self-", "regulatory system", "a self-regulatory system"],
+      ["a 15-person", "board", "a 15-person board"],
+    ]) {
+      const state = crossPageFixture([[P(left, 4, 4), artifact("ix")], [artifact("Running header"), P(right, 0, 0)]]);
+      assert.equal(state.copy({ markdown: false }), expected);
+      assert.equal(state.copy({ markdown: true }), expected);
+    }
+    const item = (str, x, y, width) => ({
+      str, width, height: 10, dir: "ltr", transform: [10, 0, 0, 10, x, y],
+    });
+    for (const next of [item("board", 129, 100, 23), item("board", 80, 88, 23)]) {
+      const items = [item("15-person", 80, 100, 45), next];
+      const spans = items.map(() => ({ dataset: {} }));
+      markPdfTextStyles({}, { items, styles: {} }, spans);
+      assert.equal(spans[1].dataset.markdownSpaceBefore, "true");
+      const state = crossPageFixture([items.map((item, index) => ({ text: item.str, ...spans[index].dataset, copyRole: "P", copyBlock: "0" }))]);
+      assert.equal(state.copy({ markdown: false }), "15-person board");
+    }
+  } finally { if (saved === undefined) delete globalThis.NodeFilter; else globalThis.NodeFilter = saved; }
+});
+
+// A tiny genuine PDF exercises PDF.js's marked-content extraction rather
+// than assigning the Artifact flag to synthetic spans by hand.
+function markedPdf() {
+  const text = (value, x, y) => `BT /F1 12 Tf ${x} ${y} Td (${value}) Tj ET`;
+  const page1 = [
+    "/P <</MCID 0>> BDC", text("The 15-person", 72, 72), "EMC",
+    "/Artifact BMC", text("ix", 290, 24), "EMC",
+  ].join("\n");
+  const page2 = [
+    "/Artifact <</Type /Pagination>> BDC", text("The Depository Trust Company", 72, 760), "EMC",
+    "/P <</MCID 0>> BDC", text("board meets quarterly.", 72, 720), "EMC",
+    "/Artifact BMC", "/Span BMC", text("x", 290, 24), "EMC", "EMC",
+  ].join("\n");
+  const stream = data => `<< /Length ${data.length} >>\nstream\n${data}\nendstream`;
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 6 0 R >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 7 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    stream(page1), stream(page2),
+  ];
+  let source = "%PDF-1.7\n";
+  const offsets = [0];
+  for (const [index, object] of objects.entries()) {
+    offsets.push(source.length);
+    source += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  }
+  const xref = source.length;
+  source += `xref\n0 ${offsets.length}\n0000000000 65535 f \n`;
+  source += offsets.slice(1).map(offset => String(offset).padStart(10, "0") + " 00000 n \n").join("");
+  source += `trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new TextEncoder().encode(source);
+}
+
+test("PDF.js extraction and copy retain body text but discard PDF-marked running artifacts", async () => {
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const loading = getDocument({
+    data: markedPdf(),
+    standardFontDataUrl: new URL("../../node_modules/pdfjs-dist/standard_fonts/", import.meta.url).pathname,
+  });
+  const saved = globalThis.NodeFilter; globalThis.NodeFilter = { SHOW_TEXT: 4 };
+  try {
+    const pdf = await loading.promise;
+    const pages = [];
+    for (const number of [1, 2]) {
+      const page = await pdf.getPage(number);
+      const content = await page.getTextContent({ includeMarkedContent: true, disableNormalization: true });
+      const items = content.items.filter(item => typeof item.str === "string");
+      const spans = items.map(() => ({ dataset: {} }));
+      markPdfTextStyles(page, content, spans);
+      pages.push(items.map((item, index) => ({ text: item.str, ...spans[index].dataset })));
+    }
+    assert.deepEqual(pages.flat().filter(run => run.markdownArtifact).map(run => run.text.trim()).filter(Boolean),
+      ["ix", "The Depository Trust Company", "x"]);
+    const state = crossPageFixture(pages);
+    assert.equal(state.copy({ markdown: false }), "The 15-person board meets quarterly.");
+    assert.equal(state.copy({ markdown: true }), "The 15-person board meets quarterly.");
+  } finally {
+    await loading.destroy();
+    if (saved === undefined) delete globalThis.NodeFilter; else globalThis.NodeFilter = saved;
   }
 });

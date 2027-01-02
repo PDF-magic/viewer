@@ -58,10 +58,11 @@ export function markPdfTextStyles(page, textContent, textDivs) {
     }
   }
   const viewport = page.getViewport?.({ scale: 1 });
-  const heights = textItems.map(item => Math.abs(item.height || 0)).filter(height => height > 0)
+  const bodyItems = textItems.filter(item => !artifacts.has(item));
+  const heights = bodyItems.map(item => Math.abs(item.height || 0)).filter(height => height > 0)
     .sort((a, b) => a - b);
   const typicalHeight = heights[Math.floor(heights.length / 2)] || 0;
-  const leftMargin = Math.min(...textItems.filter(item =>
+  const leftMargin = Math.min(...bodyItems.filter(item =>
     item.transform?.length >= 6 && item.height >= typicalHeight * 0.85 &&
     (!viewport || item.transform[4] < viewport.width * 0.4))
     .map(item => item.transform[4]));
@@ -90,16 +91,16 @@ export function markPdfTextStyles(page, textContent, textDivs) {
         span.dataset.markdownGeometry = [x, y, item.width, item.height].join(',');
       }
       const previousBody = textItems.slice(0, index).reverse().find(candidate =>
-        candidate.str.trim() && candidate.height >= typicalHeight * 0.85 &&
+        !artifacts.has(candidate) && candidate.str.trim() && candidate.height >= typicalHeight * 0.85 &&
         candidate.transform?.length >= 6);
-      if (previousBody) {
-        const baselineDifference = previousBody.transform[5] - item.transform[5];
-        const indent = item.transform[4] - leftMargin;
-        if (baselineDifference > typicalHeight * 1.4 &&
+      const indent = item.transform[4] - leftMargin;
+      const baselineDifference = previousBody ? previousBody.transform[5] - item.transform[5] : Infinity;
+      if (!artifacts.has(item) && baselineDifference > typicalHeight * 1.4 &&
             indent > typicalHeight * 2.5 && indent < typicalHeight * 5.5 &&
             item.height >= typicalHeight * 0.85) {
-          span.dataset.markdownParagraphStart = 'true';
-        }
+        span.dataset.markdownParagraphStart = 'true';
+      }
+      if (previousBody) {
         const superscriptRise = item.transform[5] - previousBody.transform[5];
         const precedingRight = previousBody.transform[4] + (previousBody.width || 0);
         if (item.height > 0 && item.height < typicalHeight * 0.83 &&
@@ -111,7 +112,7 @@ export function markPdfTextStyles(page, textContent, textDivs) {
       }
     }
     const previousText = textItems.slice(0, index).reverse().find(candidate =>
-      candidate.str.trim() && candidate.transform?.length >= 6);
+      !artifacts.has(candidate) && candidate.str.trim() && candidate.transform?.length >= 6);
     // Tight newspaper-style leading can move a line by only one text-height.
     // Only join within the same column; moving right into another column is
     // not a wrapped continuation of the previous line.
@@ -225,8 +226,23 @@ function formatRun(run) {
 }
 
 function startsParagraph(run, previous, reflow) {
-  return previous && (run.newPage || run.newParagraph || (reflow &&
-    run.block != null && previous.block != null && run.block !== previous.block));
+  if (!previous) return false;
+  if (run.newPage) return !reflow || !run.joinPreviousPage;
+  return run.newParagraph || (reflow && run.block != null &&
+    previous.block != null && run.block !== previous.block);
+}
+
+// PDF.js exposes a page-local structure tree, so matching paragraph IDs from
+// adjacent pages do not establish identity. Join only an unfinished passage
+// without a new block/heading, indentation, or table-cell boundary.
+function canJoinPage(previous, run) {
+  return previous && run.page !== previous.page &&
+    (!previous.pageNumber || !run.pageNumber || run.pageNumber === previous.pageNumber + 1) &&
+    !run.paragraphStart && !run.newParagraph && !run.superscript &&
+    !previous.tableCell && !run.tableCell &&
+    (!previous.role || previous.role === 'P') && (!run.role || run.role === 'P') &&
+    previous.text.trim() && run.text.trim() &&
+    !/[.!?:][\s"'’”)]*$/u.test(previous.text.trimEnd());
 }
 
 // A PDF line is not necessarily a paragraph. Tagged P content identifies
@@ -263,6 +279,8 @@ export function markdownFromRuns(runs, { markdown = true, reflow = true } = {}) 
     if (previous) {
       if (startsParagraph(run, previous, reflow)) {
         separator = '\n\n';
+      } else if (run.newPage && run.joinPreviousPage) {
+        separator = run.joinWithoutSpace ? '' : ' ';
       } else if (run.newLine) {
         separator = reflow && run.role === 'P' && previous.role === 'P' &&
           run.block !== null && run.block === previous.block ? ' ' : '\n';
@@ -417,24 +435,38 @@ export function selectionToMarkdown(root, selection, doc = document,
     } : null;
   }
   if (!selected.length) return null;
-  // Never reorder a selection containing untagged text: the tree cannot tell
-  // us how those fragments should be interleaved with tagged content.
-  if (selected.every(run => run.order !== null && Number.isFinite(run.order))) {
-    selected.sort((a, b) => a.order - b.order);
+  // Explicit artifact-only selections remain copyable. In a reflowed mixed
+  // selection, omit only PDF-tagged artifacts, never guessed running headers.
+  const hasBody = selected.some(run => !run.artifact && run.text.trim());
+  const visible = reflow && hasBody ? selected.filter(run => !run.artifact) : selected;
+  const removedArtifacts = visible.length !== selected.length;
+  // Structure IDs and order counters start over on each page. Preserve
+  // document page order and reorder only fully tagged selections within a page.
+  const pageRuns = new Map();
+  for (const run of visible) {
+    if (!pageRuns.has(run.page)) pageRuns.set(run.page, []);
+    pageRuns.get(run.page).push(run);
   }
+  const ordered = [...pageRuns.values()].flatMap(runs =>
+    runs.every(run => run.order !== null && Number.isFinite(run.order))
+      ? runs.sort((a, b) => a.order - b.order) : runs);
   // A selection consisting only of footnote text must copy those exact
   // selected spans, not replace them with an indexed, numbered definition.
-  const noteOnlySelection = markdown && selected.every(run => footnoteAtPosition(run, footnotes));
+  const noteOnlySelection = markdown && ordered.every(run => footnoteAtPosition(run, footnotes));
   const selectedNotes = new Set();
-  const body = markdown && !noteOnlySelection ? selected.filter(run => {
+  const body = markdown && !noteOnlySelection ? ordered.filter(run => {
     const note = footnoteAtPosition(run, footnotes);
     if (!note) return true;
     selectedNotes.add(note);
     return false;
-  }) : selected;
+  }) : ordered;
   let previous = null;
   let structuredParagraph = false;
-  const runs = body.map(run => {
+  const runs = [];
+  let lastText = null;
+  // Trim only the incidental whitespace at a joined page boundary; keep
+  // normal intra-page whitespace and explicit paragraph delimiters unchanged.
+  for (const run of body) {
     const reference = markdown && !noteOnlySelection && run.superscript ? footnotes.find(note =>
       note.pageNumber === run.pageNumber &&
       String(note.number) === run.text.trim().replace(/[lI|]/g, '1').replace(/[sS]/g, '5')) : null;
@@ -447,13 +479,23 @@ export function selectionToMarkdown(root, selection, doc = document,
       footnote: reference,
       newLine: previous?.eol === true,
     };
+    if (reflow && !noteOnlySelection && !run.artifact && canJoinPage(lastText, result)) {
+      for (let index = runs.length - 1; index >= 0; index--) {
+        runs[index].text = runs[index].text.trimEnd();
+        if (runs[index].text) break;
+      }
+      result.text = result.text.trimStart();
+      result.newPage = true;
+      result.joinPreviousPage = true;
+    }
     if (run.role === 'P') structuredParagraph = true;
-    previous = run;
-    return result;
-  });
-  // Without Markdown, take over only for semantic paragraphs or an actual
-  // hyphenation repair. Otherwise preserve native plain-text copy.
-  if (!markdown && !structuredParagraph && !(reflow && repairCopiedRuns(runs).changed)) return null;
+    previous = result;
+    if (result.text.trim() && !result.superscript) lastText = result;
+    runs.push(result);
+  }
+  // Preserve native plain text when no reflow or artifact removal is needed.
+  if (!markdown && !structuredParagraph && !removedArtifacts &&
+      !runs.some(run => run.joinPreviousPage) && !(reflow && repairCopiedRuns(runs).changed)) return null;
   if (!markdown || noteOnlySelection) return markdownFromRuns(runs, { markdown, reflow });
   // Use the already-recovered footnote index text. In older OCR PDFs the
   // printed numeric label may be read as punctuation or omitted altogether.
@@ -467,6 +509,7 @@ export function selectionToMarkdown(root, selection, doc = document,
   ] : runs;
   const paragraphs = [];
   for (const run of formattedRuns) {
+    if (run.text === '') continue;
     const paragraph = paragraphs.at(-1);
     if (!paragraph || startsParagraph(run, paragraph.at(-1), reflow)) paragraphs.push([run]);
     else paragraph.push(run);
@@ -542,8 +585,8 @@ export function installMarkdownCopy(root, markdownToggle, doc = document,
 
       const markdown = markdownToggle.checked;
       const reflow = paragraphToggle?.checked !== false;
-      const text = selectionToMarkdown(root, selection, doc,
-        { markdown, reflow, footnotes: indexedFootnotes }) || selection.toString();
+      const text = ((markdown || reflow) && selectionToMarkdown(root, selection, doc,
+        { markdown, reflow, footnotes: indexedFootnotes })) || selection.toString();
       const clipboard = doc.defaultView?.navigator?.clipboard;
       if (clipboard?.writeText) {
         void clipboard.writeText(text).catch(() => {
